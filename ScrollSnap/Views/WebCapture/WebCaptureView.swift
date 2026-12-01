@@ -288,9 +288,7 @@ public struct WebCaptureView: View {
         
         // Wait for web fonts & layout ready before capturing to prevent blank elements
         let checkFontsScript = "document.fonts ? document.fonts.ready.then(() => true) : Promise.resolve(true)"
-        webView.evaluateJavaScript(checkFontsScript) { [weak self] _, _ in
-            guard let self = self else { return }
-            
+        webView.evaluateJavaScript(checkFontsScript) { _, _ in
             // 优先使用 iOS 原生 WebKit createPDF 生成全页长图（零黑屏、完整捕获视口外所有内容）
             let pdfConfiguration = WKPDFConfiguration()
             
