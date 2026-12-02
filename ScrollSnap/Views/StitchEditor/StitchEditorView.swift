@@ -274,104 +274,92 @@ public struct StitchEditorView: View {
                 }
                 
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 8) {
-                        Button {
-                            prepareAndOpenComparisonSheet()
-                        } label: {
-                            Image(systemName: "rectangle.split.2x1")
-                                .font(.system(size: 13, weight: .semibold))
-                                .padding(6)
-                                .background(Color.secondary.opacity(0.12))
-                                .clipShape(Circle())
-                        }
-                        .accessibilityLabel("对比与浏览")
-                        .buttonStyle(ScrollSnapButtonStyle.bouncy)
-                        
-                        Button {
-                            copyDirectlyToClipboard()
-                        } label: {
-                            Image(systemName: "doc.on.doc")
-                                .font(.system(size: 13, weight: .semibold))
-                                .padding(6)
-                                .background(Color.secondary.opacity(0.12))
-                                .clipShape(Circle())
-                        }
-                        .keyboardShortcut("c", modifiers: .command)
-                        .accessibilityLabel("复制长截图")
-                        .buttonStyle(ScrollSnapButtonStyle.bouncy)
-                        
-                        Button {
-                            saveDirectlyToAlbum()
-                        } label: {
-                            HStack(spacing: 5) {
-                                if isExporting {
-                                    ProgressView()
-                                        .controlSize(.small)
-                                        .tint(.white)
-                                } else {
-                                    Image(systemName: "arrow.down.circle.fill")
-                                        .font(.system(size: 13, weight: .bold))
-                                }
-                                Text("存相册")
-                                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                            }
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 5.5)
-                            .background(ScrollSnapTheme.Colors.primaryGradient)
-                            .foregroundStyle(.white)
-                            .clipShape(Capsule())
-                        }
-                        .keyboardShortcut("s", modifiers: .command)
-                        .accessibilityLabel("保存长截图到相册")
-                        .disabled(isExporting)
-                        .buttonStyle(ScrollSnapButtonStyle.bouncy)
-                        
-                        Menu {
-                            Section("微信分享") {
-                                Button {
-                                    copyDirectlyToClipboard(isWeChatSharing: true)
-                                } label: {
-                                    Label("复制长图发微信", systemImage: "paperplane")
-                                }
-                            }
-                            if !session.sourceAssetIdentifiers.isEmpty {
-                                Section("清理") {
-                                    Button {
-                                        saveDirectlyToAlbum(deleteOriginals: true)
-                                    } label: {
-                                        Label("存长图并删除原截图", systemImage: "trash.slash")
-                                    }
-                                }
-                            }
-                            Section("对比") {
-                                Button {
-                                    prepareAndOpenComparisonSheet()
-                                } label: {
-                                    Label("对比原图", systemImage: "rectangle.split.2x1")
-                                }
-                            }
-                            Section("更多导出格式") {
-                                ForEach(ExportFormat.allCases) { format in
-                                    Button {
-                                        selectedExportFormat = format
-                                        handleExportRequest()
-                                    } label: {
-                                        Label(format.rawValue, systemImage: format == .pdf ? "doc.richtext" : "photo")
-                                    }
-                                }
-                            }
-                        } label: {
-                            if isExporting {
-                                ProgressView().controlSize(.small)
-                            } else {
-                                Image(systemName: "ellipsis")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .padding(6)
-                                    .background(Color.secondary.opacity(0.12))
-                                    .clipShape(Circle())
-                            }
-                        }
+                    Button {
+                        prepareAndOpenComparisonSheet()
+                    } label: {
+                        Image(systemName: "rectangle.split.2x1")
                     }
+                    .accessibilityLabel("对比原图")
+                }
+                
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        copyDirectlyToClipboard()
+                    } label: {
+                        Image(systemName: "doc.on.doc")
+                    }
+                    .keyboardShortcut("c", modifiers: .command)
+                    .accessibilityLabel("复制长截图")
+                }
+                
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        saveDirectlyToAlbum()
+                    } label: {
+                        HStack(spacing: 4) {
+                            if isExporting {
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .tint(.white)
+                            } else {
+                                Image(systemName: "arrow.down.circle.fill")
+                                    .font(.system(size: 13, weight: .bold))
+                            }
+                            Text("保存")
+                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(ScrollSnapTheme.Colors.primaryGradient)
+                        .foregroundStyle(.white)
+                        .clipShape(Capsule())
+                    }
+                    .keyboardShortcut("s", modifiers: .command)
+                    .accessibilityLabel("保存长截图到相册")
+                    .disabled(isExporting)
+                }
+                
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Section("微信分享") {
+                            Button {
+                                copyDirectlyToClipboard(isWeChatSharing: true)
+                            } label: {
+                                Label("复制长图发微信", systemImage: "paperplane")
+                            }
+                        }
+                        if !session.sourceAssetIdentifiers.isEmpty {
+                            Section("清理") {
+                                Button {
+                                    saveDirectlyToAlbum(deleteOriginals: true)
+                                } label: {
+                                    Label("存长图并删除原截图", systemImage: "trash.slash")
+                                }
+                            }
+                        }
+                        Section("对比") {
+                            Button {
+                                prepareAndOpenComparisonSheet()
+                            } label: {
+                                Label("对比原图", systemImage: "rectangle.split.2x1")
+                            }
+                        }
+                        Section("更多导出格式") {
+                            ForEach(ExportFormat.allCases) { format in
+                                Button {
+                                    selectedExportFormat = format
+                                    handleExportRequest()
+                                } label: {
+                                    Label(format.rawValue, systemImage: format == .pdf ? "doc.richtext" : "photo")
+                                }
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel("更多保存选项")
                 }
             }
             .sheet(isPresented: $isShowingComparisonSheet) {
@@ -902,7 +890,7 @@ public struct StitchEditorView: View {
                     }
                 }
             }
-            .stroke(color.opacity(0.35), style: StrokeStyle(lineWidth: item.lineWidth * 3.5, lineCap: .round, lineJoin: .round))
+            .stroke(color, style: StrokeStyle(lineWidth: item.lineWidth, lineCap: .round, lineJoin: .round))
             
         case .textNote:
             if !item.textContent.isEmpty {
@@ -1421,18 +1409,20 @@ public struct StitchEditorView: View {
     private var annotationToolsPanel: some View {
         VStack(spacing: 10) {
             // Row 1: Mode Switcher (Draw vs Browse) & Smart Actions
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 HStack(spacing: 2) {
                     Button {
                         canvasInteractionMode = .draw
                         HapticFeedbackManager.shared.triggerSelection()
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3) {
                             Image(systemName: "pencil.tip.crop.circle")
                             Text("绘制")
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                         .font(.system(size: 11, weight: canvasInteractionMode == .draw ? .bold : .medium))
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 8)
                         .padding(.vertical, 5)
                         .background(canvasInteractionMode == .draw ? Color.accentColor : Color.clear)
                         .foregroundStyle(canvasInteractionMode == .draw ? Color.white : Color.secondary)
@@ -1444,12 +1434,14 @@ public struct StitchEditorView: View {
                         canvasInteractionMode = .browse
                         HapticFeedbackManager.shared.triggerSelection()
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3) {
                             Image(systemName: "hand.draw")
                             Text("选择")
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                         .font(.system(size: 11, weight: canvasInteractionMode == .browse ? .bold : .medium))
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 8)
                         .padding(.vertical, 5)
                         .background(canvasInteractionMode == .browse ? Color.accentColor : Color.clear)
                         .foregroundStyle(canvasInteractionMode == .browse ? Color.white : Color.secondary)
@@ -1461,18 +1453,20 @@ public struct StitchEditorView: View {
                 .background(Color.primary.opacity(0.06))
                 .clipShape(Capsule())
                 
-                Spacer()
+                Spacer(minLength: 4)
                 
                 // OCR Text Extraction
                 Button {
                     runFullTextOCR()
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 3) {
                         Image(systemName: "doc.text.viewfinder")
                         Text("提取文字")
                             .font(.system(size: 11, weight: .semibold))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
-                    .padding(.horizontal, 9)
+                    .padding(.horizontal, 8)
                     .padding(.vertical, 5)
                     .background(Color.accentColor.opacity(0.14))
                     .foregroundStyle(Color.accentColor)
@@ -1530,34 +1524,40 @@ public struct StitchEditorView: View {
             Divider().opacity(0.3)
             
             // Row 3: Stroke Width & Color Selector
-            HStack(spacing: 10) {
+            HStack(spacing: 6) {
                 Text("粗细")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                 
-                ForEach([(2.0, "细"), (4.0, "中"), (7.0, "粗")], id: \.0) { width, title in
-                    Button {
-                        annotationLineWidth = width
-                        HapticFeedbackManager.shared.triggerSelection()
-                    } label: {
-                        Text(title)
-                            .font(.system(size: 11, weight: annotationLineWidth == width ? .bold : .regular))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3.5)
-                            .background(annotationLineWidth == width ? Color.primary.opacity(0.15) : Color.clear)
-                            .foregroundStyle(annotationLineWidth == width ? Color.accentColor : Color.secondary)
-                            .clipShape(Capsule())
+                HStack(spacing: 3) {
+                    ForEach([(2.0, "细"), (4.0, "中"), (7.0, "粗")], id: \.0) { width, title in
+                        Button {
+                            annotationLineWidth = width
+                            HapticFeedbackManager.shared.triggerSelection()
+                        } label: {
+                            Text(title)
+                                .font(.system(size: 11, weight: annotationLineWidth == width ? .bold : .regular))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3.5)
+                                .background(annotationLineWidth == width ? Color.primary.opacity(0.15) : Color.clear)
+                                .foregroundStyle(annotationLineWidth == width ? Color.accentColor : Color.secondary)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
                 
-                Spacer()
+                Spacer(minLength: 4)
                 
-                HStack(spacing: 7) {
+                HStack(spacing: 5) {
                     ForEach([AnnotationColor.crimsonRed, .electricOrange, .neonYellow, .mintGreen, .deepIndigo, .midnightBlack, .pureWhite], id: \.self) { color in
                         Circle()
                             .fill(color.swiftUIColor)
-                            .frame(width: 17, height: 17)
+                            .frame(width: 15, height: 15)
                             .overlay(
                                 Circle()
                                     .stroke(Color.primary.opacity(0.2), lineWidth: color == .pureWhite ? 1 : 0)
@@ -1574,9 +1574,9 @@ public struct StitchEditorView: View {
                     }
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, 2)
         }
-        .padding(12)
+        .padding(10)
         .liquidGlassCard(cornerRadius: 18)
     }
     

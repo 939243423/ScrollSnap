@@ -39,19 +39,21 @@ public struct LiquidBrushRedactionView: View {
     public var body: some View {
         VStack(spacing: 10) {
             // Row 1: Mode Switcher (Draw vs Browse) & Actions
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 // Draw vs Browse Segmented Pill
                 HStack(spacing: 2) {
                     Button {
                         interactionMode = .draw
                         HapticFeedbackManager.shared.triggerSelection()
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3) {
                             Image(systemName: "pencil.tip.crop.circle")
                             Text("遮挡")
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                         .font(.system(size: 11, weight: interactionMode == .draw ? .bold : .medium))
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 8)
                         .padding(.vertical, 5)
                         .background(
                             interactionMode == .draw
@@ -67,12 +69,14 @@ public struct LiquidBrushRedactionView: View {
                         interactionMode = .browse
                         HapticFeedbackManager.shared.triggerSelection()
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3) {
                             Image(systemName: "hand.draw")
                             Text("选择")
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                         .font(.system(size: 11, weight: interactionMode == .browse ? .bold : .medium))
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 8)
                         .padding(.vertical, 5)
                         .background(
                             interactionMode == .browse
@@ -88,23 +92,25 @@ public struct LiquidBrushRedactionView: View {
                 .background(Color.primary.opacity(0.06))
                 .clipShape(Capsule())
                 
-                Spacer()
+                Spacer(minLength: 4)
                 
                 // One-tap Auto Privacy Detection
                 if let onAutoSanitize = onAutoSanitize {
                     Button {
                         onAutoSanitize()
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3) {
                             if isSanitizing {
                                 ProgressView().controlSize(.small)
                             } else {
                                 Image(systemName: "shield.checkerboard")
                             }
                             Text("自动打码")
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                         .font(.system(size: 11, weight: .semibold))
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 8)
                         .padding(.vertical, 5)
                         .background(Color.accentColor.opacity(0.14))
                         .foregroundStyle(Color.accentColor)
@@ -144,12 +150,12 @@ public struct LiquidBrushRedactionView: View {
                     Text("此操作将移除当前长图中的所有马赛克、模糊与涂黑遮挡。")
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, 2)
             
             Divider().opacity(0.4)
             
             // Row 2: Shape Mode (Box vs Brush) & Style Choice (Mosaic vs Blur vs Blackout)
-            HStack(spacing: 12) {
+            HStack(spacing: 6) {
                 // Shape Mode
                 HStack(spacing: 4) {
                     ForEach(RedactionShapeMode.allCases) { mode in
@@ -160,13 +166,16 @@ public struct LiquidBrushRedactionView: View {
                             }
                             HapticFeedbackManager.shared.triggerSelection()
                         } label: {
-                            HStack(spacing: 4) {
+                            HStack(spacing: 3) {
                                 Image(systemName: mode.iconName)
+                                    .font(.system(size: 11))
                                 Text(mode.rawValue)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                             }
-                            .font(.system(size: 12, weight: shapeMode == mode ? .bold : .medium))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
+                            .font(.system(size: 11, weight: shapeMode == mode ? .bold : .medium))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5.5)
                             .background(shapeMode == mode ? Color.accentColor : Color.primary.opacity(0.08))
                             .foregroundStyle(shapeMode == mode ? Color.white : Color.primary)
                             .clipShape(Capsule())
@@ -175,10 +184,10 @@ public struct LiquidBrushRedactionView: View {
                     }
                 }
                 
-                Spacer()
+                Spacer(minLength: 4)
                 
                 // Style Selector (Mosaic, Blur, Blackout)
-                HStack(spacing: 6) {
+                HStack(spacing: 3) {
                     ForEach(RedactionStyleChoice.allCases) { style in
                         Button {
                             withAnimation(.spring(response: 0.28, dampingFraction: 0.7)) {
@@ -186,15 +195,17 @@ public struct LiquidBrushRedactionView: View {
                             }
                             HapticFeedbackManager.shared.triggerSelection()
                         } label: {
-                            HStack(spacing: 3) {
+                            HStack(spacing: 2) {
                                 Image(systemName: style.iconName)
                                     .font(.system(size: 10))
                                 Text(style.rawValue)
                                     .font(.system(size: 11, weight: styleChoice == style ? .bold : .medium))
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                             }
-                            .padding(.horizontal, 8)
+                            .padding(.horizontal, 6)
                             .padding(.vertical, 5)
-                            .background(styleChoice == style ? Color.primary.opacity(0.18) : Color.clear)
+                            .background(styleChoice == style ? Color.primary.opacity(0.14) : Color.clear)
                             .foregroundStyle(styleChoice == style ? Color.accentColor : Color.secondary)
                             .clipShape(Capsule())
                         }
@@ -202,13 +213,15 @@ public struct LiquidBrushRedactionView: View {
                     }
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, 2)
             
             // Row 3: Brush/Box Thickness Selector & Count
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Text("粗细")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                 
                 ForEach([16.0, 28.0, 44.0], id: \.self) { size in
                     Button {
@@ -233,9 +246,11 @@ public struct LiquidBrushRedactionView: View {
                     Text("已遮挡 \(totalRedactionsCount) 处")
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, 2)
         }
         .padding(12)
         .liquidGlassCard(cornerRadius: 18)

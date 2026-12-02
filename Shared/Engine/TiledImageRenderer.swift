@@ -432,9 +432,8 @@ public final class TiledImageRenderer {
                 )
                 
             case .highlighter:
-                context.setBlendMode(.multiply)
-                context.setStrokeColor(strokeColor.copy(alpha: 0.4) ?? strokeColor)
-                context.setLineWidth(item.lineWidth * 4 * baseScale)
+                context.setStrokeColor(strokeColor)
+                context.setLineWidth(item.lineWidth * baseScale)
                 
                 if item.freehandPoints.count > 1 {
                     let first = CGPoint(x: item.freehandPoints[0].x * canvasSize.width, y: item.freehandPoints[0].y * canvasSize.height)
