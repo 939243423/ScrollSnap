@@ -1348,6 +1348,7 @@ public struct HomeStitchView: View {
                 } catch {
                     await MainActor.run {
                         self.isProcessingStitch = false
+                        self.showToast(message: "视频画面未能找到足够重合部分，请放慢滑动速度重试")
                     }
                 }
             }

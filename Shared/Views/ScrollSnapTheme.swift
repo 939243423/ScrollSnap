@@ -330,19 +330,18 @@ public struct ScrollSnapLoadingHUDModifier: ViewModifier {
                         VStack(spacing: ScrollSnapTheme.Spacing.md) {
                             ProgressView()
                                 .controlSize(.large)
-                                .tint(.white)
+                                .tint(ScrollSnapTheme.Colors.brandAccent)
                             Text(message)
                                 .font(ScrollSnapTheme.FontToken.itemTitle)
-                                .foregroundStyle(.white)
+                                .foregroundStyle(.primary)
+                                .multilineTextAlignment(.center)
                         }
                         .padding(.horizontal, ScrollSnapTheme.Spacing.xxl + 4)
                         .padding(.vertical, ScrollSnapTheme.Spacing.xl + 2)
-                        .modifier(
-                            ScrollSnapCardModifier(
-                                cornerRadius: ScrollSnapTheme.Radius.xl,
-                                strokeColor: Color.white.opacity(0.22),
-                                strokeWidth: 1.0
-                            )
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: ScrollSnapTheme.Radius.xl, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: ScrollSnapTheme.Radius.xl, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.8)
                         )
                         .shadow(
                             color: ScrollSnapTheme.Shadow.hud.color,
