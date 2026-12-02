@@ -318,6 +318,7 @@ public struct ScrollSnapCardModifier: ViewModifier {
 public struct ScrollSnapLoadingHUDModifier: ViewModifier {
     public var isPresented: Bool
     public var message: String
+    public var progress: Double? = nil
     
     public func body(content: Content) -> some View {
         content
@@ -328,14 +329,34 @@ public struct ScrollSnapLoadingHUDModifier: ViewModifier {
                             .ignoresSafeArea()
                         
                         VStack(spacing: ScrollSnapTheme.Spacing.md) {
-                            ProgressView()
-                                .controlSize(.large)
-                                .tint(ScrollSnapTheme.Colors.brandAccent)
+                            if let rawProgress = progress {
+                                let clamped = min(max(rawProgress, 0.0), 1.0)
+                                HStack(spacing: 10) {
+                                    ProgressView()
+                                        .controlSize(.regular)
+                                        .tint(ScrollSnapTheme.Colors.brandAccent)
+                                    Text("\(Int((clamped * 100).rounded()))%")
+                                        .font(.system(.title3, design: .rounded).weight(.bold))
+                                        .monospacedDigit()
+                                        .foregroundStyle(.primary)
+                                }
+                                
+                                ProgressView(value: clamped, total: 1.0)
+                                    .progressViewStyle(.linear)
+                                    .tint(ScrollSnapTheme.Colors.brandAccent)
+                                    .frame(width: 196)
+                            } else {
+                                ProgressView()
+                                    .controlSize(.large)
+                                    .tint(ScrollSnapTheme.Colors.brandAccent)
+                            }
+                            
                             Text(message)
                                 .font(ScrollSnapTheme.FontToken.itemTitle)
                                 .foregroundStyle(.primary)
                                 .multilineTextAlignment(.center)
                         }
+                        .frame(minWidth: progress == nil ? 0 : 210)
                         .padding(.horizontal, ScrollSnapTheme.Spacing.xxl + 4)
                         .padding(.vertical, ScrollSnapTheme.Spacing.xl + 2)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: ScrollSnapTheme.Radius.xl, style: .continuous))
@@ -384,11 +405,13 @@ public extension View {
     /// 全局沉浸式毛玻璃加载指示 HUD
     func scrollSnapLoadingHUD(
         isPresented: Bool,
-        message: String
+        message: String,
+        progress: Double? = nil
     ) -> some View {
         modifier(ScrollSnapLoadingHUDModifier(
             isPresented: isPresented,
-            message: message
+            message: message,
+            progress: progress
         ))
     }
 }

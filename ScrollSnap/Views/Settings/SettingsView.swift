@@ -37,10 +37,10 @@ public struct SettingsView: View {
                             )
                             
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(storeKit.isProUser ? "已激活永久会员" : "ScrollSnap 会员")
+                                Text(storeKit.isProUser ? (storeKit.currentTier == .lifetimePro ? "已激活永久会员" : "已激活年度会员") : "ScrollSnap 会员")
                                     .font(ScrollSnapTheme.FontToken.itemTitle)
                                     .foregroundStyle(.primary)
-                                Text(storeKit.isProUser ? "无限制长截图拼接、打码与切图" : "每日免费 2 次 · ¥1.00 永久买断")
+                                Text(storeKit.isProUser ? "无限制长截图拼接、打码与切图" : "每日免费 2 次 · \(storeKit.annualPriceText)/年 或 \(storeKit.lifetimePriceText) 永久")
                                     .font(ScrollSnapTheme.FontToken.captionHint)
                                     .foregroundStyle(.secondary)
                             }

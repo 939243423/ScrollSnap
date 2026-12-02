@@ -103,16 +103,68 @@ public struct ImageProfile1D {
     }
 }
 
+public struct PreparedSliceAnalysis {
+    public let image: CGImage
+    public let width: Int
+    public let height: Int
+    public let buffer: ImageBuffer2D
+    let fingerprint: ImageOverlapDetector.ColumnFingerprintData
+}
+
 public final class ImageOverlapDetector {
     
     // MARK: - Column Fingerprint Data Structure
     
-    private struct ColumnFingerprintData {
+    struct ColumnFingerprintData {
         let sampleWidth: Int
         let height: Int
         let numCols: Int
         let samples: [UInt8]
         let rowVariance: [Double]
+    }
+    
+    /// Precomputes the 480px grayscale buffer and 32-column structural fingerprint once per slice
+    /// so trimming, sequence ordering, deduplication, and final alignment share the exact same features.
+    public static func prepareAnalysis(for image: CGImage) -> PreparedSliceAnalysis? {
+        guard image.width > 0, image.height > 100,
+              let buffer = createGrayscaleBuffer(from: image, targetWidth: 480) else {
+            return nil
+        }
+        let fingerprint = extractFingerprint(buffer: buffer)
+        return PreparedSliceAnalysis(
+            image: image,
+            width: image.width,
+            height: image.height,
+            buffer: buffer,
+            fingerprint: fingerprint
+        )
+    }
+    
+    /// Fast coarse-only overlap check reusing precomputed buffers (no subpixel or seam carving pass).
+    /// Used for transition trimming and sequence order voting without affecting final alignment precision.
+    public static func estimateCoarseOverlap(
+        top: PreparedSliceAnalysis,
+        bottom: PreparedSliceAnalysis
+    ) -> (offset: CGFloat, confidence: Double, displacement: CGFloat) {
+        let origW = min(top.width, bottom.width)
+        guard origW > 0, top.height > 100, bottom.height > 100 else {
+            return (0, 0, 0)
+        }
+        
+        let chrome = analyzeStaticChrome(topFP: top.fingerprint, botFP: bottom.fingerprint)
+        let coarseMatch = findDisplacementCandidate(
+            topFP: top.fingerprint,
+            botFP: bottom.fingerprint,
+            topChrome: chrome.topChromeRows,
+            botChrome: chrome.botChromeRows
+        )
+        
+        let displacementPx = coarseMatch.displacement * top.buffer.scaleY
+        let overlap = max(0.0, CGFloat(top.height) - displacementPx)
+        guard coarseMatch.confidence > 0.20, coarseMatch.displacement > 2.0, overlap > 10 else {
+            return (0, coarseMatch.confidence, displacementPx)
+        }
+        return (overlap, coarseMatch.confidence, displacementPx)
     }
     
     // MARK: - 2D Grayscale Bitmap Downsampler
@@ -760,6 +812,35 @@ public final class ImageOverlapDetector {
     
     // MARK: - Core 2D Overlap Detection Entry Point
     
+    public static func findOverlap(
+        topPrepared: PreparedSliceAnalysis,
+        bottomPrepared: PreparedSliceAnalysis,
+        topSliceTopCrop: CGFloat = 0,
+        topSliceBottomCrop: CGFloat = 0,
+        bottomSliceTopCrop: CGFloat = 0,
+        bottomSliceBottomCrop: CGFloat = 0,
+        templateHeightPt: CGFloat = 120,
+        minOverlapRatio: CGFloat = 0.05,
+        maxOverlapRatio: CGFloat = 0.95,
+        expectedDisplacement: CGFloat? = nil,
+        scenario: AppLayoutScenario = .generalScroll
+    ) -> OverlapMatchResult {
+        return performFindOverlap(
+            topSlice: topPrepared.image,
+            bottomSlice: bottomPrepared.image,
+            topBuf: topPrepared.buffer,
+            botBuf: bottomPrepared.buffer,
+            topFP: topPrepared.fingerprint,
+            botFP: bottomPrepared.fingerprint,
+            topSliceTopCrop: topSliceTopCrop,
+            topSliceBottomCrop: topSliceBottomCrop,
+            bottomSliceTopCrop: bottomSliceTopCrop,
+            bottomSliceBottomCrop: bottomSliceBottomCrop,
+            expectedDisplacement: expectedDisplacement,
+            scenario: scenario
+        )
+    }
+    
     /// Calculates optimal vertical overlap using 32-column spatial fingerprint cross-correlation,
     /// 3-band full-resolution 1-pixel subpixel refinement, and scenario-adaptive minimal energy seam carving.
     public static func findOverlap(
@@ -789,6 +870,43 @@ public final class ImageOverlapDetector {
         
         let topFP = extractFingerprint(buffer: topBuf)
         let botFP = extractFingerprint(buffer: botBuf)
+        
+        return performFindOverlap(
+            topSlice: topSlice,
+            bottomSlice: bottomSlice,
+            topBuf: topBuf,
+            botBuf: botBuf,
+            topFP: topFP,
+            botFP: botFP,
+            topSliceTopCrop: topSliceTopCrop,
+            topSliceBottomCrop: topSliceBottomCrop,
+            bottomSliceTopCrop: bottomSliceTopCrop,
+            bottomSliceBottomCrop: bottomSliceBottomCrop,
+            expectedDisplacement: expectedDisplacement,
+            scenario: scenario
+        )
+    }
+    
+    private static func performFindOverlap(
+        topSlice: CGImage,
+        bottomSlice: CGImage,
+        topBuf: ImageBuffer2D,
+        botBuf: ImageBuffer2D,
+        topFP: ColumnFingerprintData,
+        botFP: ColumnFingerprintData,
+        topSliceTopCrop: CGFloat,
+        topSliceBottomCrop: CGFloat,
+        bottomSliceTopCrop: CGFloat,
+        bottomSliceBottomCrop: CGFloat,
+        expectedDisplacement: CGFloat?,
+        scenario: AppLayoutScenario
+    ) -> OverlapMatchResult {
+        let origW = min(topSlice.width, bottomSlice.width)
+        let topH = topSlice.height
+        let botH = bottomSlice.height
+        guard origW > 0, topH > 100, botH > 100 else {
+            return OverlapMatchResult(offset: 0, confidence: 0, optimalSeamY: 0)
+        }
         
         // Step 1: Detect static chrome rows
         let chrome = analyzeStaticChrome(topFP: topFP, botFP: botFP)
@@ -888,6 +1006,32 @@ public final class ImageOverlapDetector {
     
     // MARK: - Scenario & Scroll Zone Detection Entry Point
     
+    /// Detects top navigation bars, split-screen video note players, and bottom input/tab bars using prepared buffers
+    public static func detectAdaptiveScrollZone(
+        topPrepared: PreparedSliceAnalysis,
+        bottomPrepared: PreparedSliceAnalysis
+    ) -> ScrollZoneDetectionResult {
+        let origW = min(topPrepared.width, bottomPrepared.width)
+        let origH = min(topPrepared.height, bottomPrepared.height)
+        guard origW > 0, origH > 300 else {
+            return ScrollZoneDetectionResult(
+                topAnchorHeight: 0,
+                bottomAnchorHeight: 0,
+                isSplitScreenMedia: false,
+                isChatAppDetected: false,
+                scrollVelocityEstimate: 0,
+                confidence: 0
+            )
+        }
+        
+        return performDetectAdaptiveScrollZone(
+            origH: origH,
+            topBuf: topPrepared.buffer,
+            topFP: topPrepared.fingerprint,
+            botFP: bottomPrepared.fingerprint
+        )
+    }
+    
     /// Detects top navigation bars, split-screen video note players, and bottom input/tab bars
     public static func detectAdaptiveScrollZone(
         topImage: CGImage,
@@ -920,7 +1064,15 @@ public final class ImageOverlapDetector {
         
         let topFP = extractFingerprint(buffer: topBuf)
         let botFP = extractFingerprint(buffer: botBuf)
-        
+        return performDetectAdaptiveScrollZone(origH: origH, topBuf: topBuf, topFP: topFP, botFP: botFP)
+    }
+    
+    private static func performDetectAdaptiveScrollZone(
+        origH: Int,
+        topBuf: ImageBuffer2D,
+        topFP: ColumnFingerprintData,
+        botFP: ColumnFingerprintData
+    ) -> ScrollZoneDetectionResult {
         let chrome = analyzeStaticChrome(topFP: topFP, botFP: botFP)
         let match = findDisplacementCandidate(
             topFP: topFP,
@@ -962,11 +1114,11 @@ public final class ImageOverlapDetector {
         )
     }
     
-    /// Multi-Slice Spatial Consensus Voting across all adjacent slice pairs
+    /// Multi-Slice Spatial Consensus Voting reusing prepared analysis buffers
     public static func detectConsensusScrollZone(
-        slices: [CGImage]
+        preparedSlices: [PreparedSliceAnalysis]
     ) -> ScrollZoneDetectionResult {
-        guard slices.count >= 2 else {
+        guard preparedSlices.count >= 2 else {
             return ScrollZoneDetectionResult(
                 topAnchorHeight: 0,
                 bottomAnchorHeight: 0,
@@ -986,9 +1138,12 @@ public final class ImageOverlapDetector {
         var maxConfidence = 0.0
         var velocities: [CGFloat] = []
         
-        let pairCount = min(slices.count - 1, 4)
+        let pairCount = min(preparedSlices.count - 1, 4)
         for i in 0..<pairCount {
-            let res = detectAdaptiveScrollZone(topImage: slices[i], bottomImage: slices[i + 1])
+            let res = detectAdaptiveScrollZone(
+                topPrepared: preparedSlices[i],
+                bottomPrepared: preparedSlices[i + 1]
+            )
             if res.confidence > 0.40 {
                 detectedTops.append(res.topAnchorHeight)
                 detectedBottoms.append(res.bottomAnchorHeight)
@@ -1017,6 +1172,26 @@ public final class ImageOverlapDetector {
             confidence: max(0.5, maxConfidence),
             scenario: consensusScenario
         )
+    }
+    
+    /// Multi-Slice Spatial Consensus Voting across all adjacent slice pairs
+    public static func detectConsensusScrollZone(
+        slices: [CGImage]
+    ) -> ScrollZoneDetectionResult {
+        guard slices.count >= 2 else {
+            return ScrollZoneDetectionResult(
+                topAnchorHeight: 0,
+                bottomAnchorHeight: 0,
+                isSplitScreenMedia: false,
+                isChatAppDetected: false,
+                scrollVelocityEstimate: 0,
+                confidence: 0
+            )
+        }
+        
+        let neededCount = min(slices.count, 5)
+        let prepared = (0..<neededCount).compactMap { prepareAnalysis(for: slices[$0]) }
+        return detectConsensusScrollZone(preparedSlices: prepared)
     }
     
     /// Detects repeating static top navigation bars and bottom bars

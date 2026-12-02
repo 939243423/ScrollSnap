@@ -21,7 +21,8 @@ public final class StitchEngine {
         fileRelativePaths: [String],
         source: StitchCaptureSource = .photoLibrary,
         presetMode: StitchPresetMode = .smartAuto,
-        sourceAssetIdentifiers: [String] = []
+        sourceAssetIdentifiers: [String] = [],
+        onProgress: (@Sendable (Double, String) -> Void)? = nil
     ) async throws -> StitchSession {
         return try await withCheckedThrowingContinuation { continuation in
             processingQueue.async {
@@ -31,7 +32,8 @@ public final class StitchEngine {
                 }
                 
                 var loadedSlices: [(path: String, image: CGImage)] = []
-                for path in fileRelativePaths {
+                let inputCount = fileRelativePaths.count
+                for (loadIdx, path) in fileRelativePaths.enumerated() {
                     autoreleasepool {
                         guard let fileURL = SharedStore.shared.resolveFileURL(relativePath: path),
                               let sourceData = try? Data(contentsOf: fileURL),
@@ -58,6 +60,8 @@ public final class StitchEngine {
                             loadedSlices.append((path: path, image: cg))
                         }
                     }
+                    let loadRatio = Double(loadIdx + 1) / Double(inputCount)
+                    onProgress?(0.02 + 0.22 * loadRatio, "正在读取截图 (\(loadIdx + 1)/\(inputCount))...")
                 }
                 
                 guard !loadedSlices.isEmpty else {
@@ -65,14 +69,32 @@ public final class StitchEngine {
                     return
                 }
                 
+                // Cache 480px grayscale buffers & 32-column fingerprints once per slice so trimming,
+                // sequence ordering, frame deduplication, and final alignment share computed features.
+                var analysisCache: [String: PreparedSliceAnalysis] = [:]
+                let getPrepared: ((path: String, image: CGImage)) -> PreparedSliceAnalysis? = { slice in
+                    if let cached = analysisCache[slice.path] {
+                        return cached
+                    }
+                    guard let prepared = ImageOverlapDetector.prepareAnalysis(for: slice.image) else {
+                        return nil
+                    }
+                    analysisCache[slice.path] = prepared
+                    return prepared
+                }
+                
+                if presetMode != .movieSubtitles && presetMode != .horizontalCompare {
+                    onProgress?(0.28, "正在识别固定导航栏与排列顺序...")
+                }
+                
                 // Trim leading ReplayKit app-switch / Control Center transition frames before stitching
                 if source == .replayKitBroadcast && (presetMode != .movieSubtitles && presetMode != .horizontalCompare) {
-                    loadedSlices = Self.trimLeadingTransitionFrames(slices: loadedSlices)
+                    loadedSlices = Self.trimLeadingTransitionFrames(slices: loadedSlices, preparedLookup: getPrepared)
                 }
                 
                 // Intelligent Bidirectional Sequence Detection:
                 // If user selected slices in reverse order (e.g. from newest to oldest in PhotosPicker),
-                // evaluate forward vs reverse correlation across multiple adjacent slice pairs to reach consensus.
+                // evaluate forward vs reverse coarse correlation across multiple adjacent slice pairs to reach consensus.
                 if loadedSlices.count >= 2 && (presetMode != .movieSubtitles && presetMode != .horizontalCompare) {
                     let pairsToTest = min(loadedSlices.count - 1, 3)
                     var forwardScore: Double = 0.0
@@ -81,10 +103,21 @@ public final class StitchEngine {
                     var reverseVotes: Int = 0
                     
                     for p in 0..<pairsToTest {
-                        let sliceA = loadedSlices[p].image
-                        let sliceB = loadedSlices[p + 1].image
-                        let fwd = ImageOverlapDetector.findOverlap(topSlice: sliceA, bottomSlice: sliceB)
-                        let rev = ImageOverlapDetector.findOverlap(topSlice: sliceB, bottomSlice: sliceA)
+                        let sliceA = loadedSlices[p]
+                        let sliceB = loadedSlices[p + 1]
+                        let fwd: (offset: CGFloat, confidence: Double)
+                        let rev: (offset: CGFloat, confidence: Double)
+                        if let prepA = getPrepared(sliceA), let prepB = getPrepared(sliceB) {
+                            let cFwd = ImageOverlapDetector.estimateCoarseOverlap(top: prepA, bottom: prepB)
+                            let cRev = ImageOverlapDetector.estimateCoarseOverlap(top: prepB, bottom: prepA)
+                            fwd = (cFwd.offset, cFwd.confidence)
+                            rev = (cRev.offset, cRev.confidence)
+                        } else {
+                            let f = ImageOverlapDetector.findOverlap(topSlice: sliceA.image, bottomSlice: sliceB.image)
+                            let r = ImageOverlapDetector.findOverlap(topSlice: sliceB.image, bottomSlice: sliceA.image)
+                            fwd = (f.offset, f.confidence)
+                            rev = (r.offset, r.confidence)
+                        }
                         
                         forwardScore += fwd.confidence
                         reverseScore += rev.confidence
@@ -114,7 +147,8 @@ public final class StitchEngine {
                 // Only for screen recordings (replayKitBroadcast), filter out completely stationary duplicate pause frames.
                 // Never discard user-selected manual screenshots from photo library!
                 if source == .replayKitBroadcast && (presetMode != .movieSubtitles && presetMode != .horizontalCompare) {
-                    loadedSlices = Self.filterRedundantFrames(slices: loadedSlices)
+                    onProgress?(0.36, "正在过滤重复静止画面...")
+                    loadedSlices = Self.filterRedundantFrames(slices: loadedSlices, preparedLookup: getPrepared)
                 }
                 
                 // Session Persistence Isolation:
@@ -136,10 +170,15 @@ public final class StitchEngine {
                 var isWebArticleDetected: Bool = false
                 var detectedScenario: AppLayoutScenario = .generalScroll
                 
-                if loadedSlices.count >= 2 {
-                    let consensusZone = ImageOverlapDetector.detectConsensusScrollZone(
-                        slices: loadedSlices.map(\.image)
-                    )
+                if loadedSlices.count >= 2 && (presetMode != .movieSubtitles && presetMode != .horizontalCompare) {
+                    let sampleCount = min(loadedSlices.count, 5)
+                    let preparedSamples = (0..<sampleCount).compactMap { getPrepared(loadedSlices[$0]) }
+                    let consensusZone: ScrollZoneDetectionResult
+                    if preparedSamples.count >= 2 {
+                        consensusZone = ImageOverlapDetector.detectConsensusScrollZone(preparedSlices: preparedSamples)
+                    } else {
+                        consensusZone = ImageOverlapDetector.detectConsensusScrollZone(slices: loadedSlices.map(\.image))
+                    }
                     detectedTopBar = consensusZone.topAnchorHeight
                     detectedBottomBar = consensusZone.bottomAnchorHeight
                     isSplitScreenMedia = consensusZone.isSplitScreenMedia
@@ -148,6 +187,8 @@ public final class StitchEngine {
                     isWebArticleDetected = consensusZone.isWebArticleDetected
                     detectedScenario = consensusZone.scenario
                 }
+                
+                onProgress?(0.44, "正在计算高清接缝对齐...")
                 
                 let effectiveScenario: AppLayoutScenario
                 if presetMode == .smartAuto {
@@ -272,20 +313,38 @@ public final class StitchEngine {
                                 }
                             }
                             
-                            let match = ImageOverlapDetector.findOverlap(
-                                topSlice: prevImage,
-                                bottomSlice: cgImage,
-                                topSliceTopCrop: prevItem.topCropInset,
-                                topSliceBottomCrop: prevItem.bottomCropInset,
-                                bottomSliceTopCrop: topCrop,
-                                bottomSliceBottomCrop: bottomCrop,
-                                expectedDisplacement: expectedDisplacement,
-                                scenario: effectiveScenario
-                            )
+                            let match: OverlapMatchResult
+                            if let prevPrepared = getPrepared(loadedSlices[index - 1]),
+                               let currPrepared = getPrepared(slice) {
+                                match = ImageOverlapDetector.findOverlap(
+                                    topPrepared: prevPrepared,
+                                    bottomPrepared: currPrepared,
+                                    topSliceTopCrop: prevItem.topCropInset,
+                                    topSliceBottomCrop: prevItem.bottomCropInset,
+                                    bottomSliceTopCrop: topCrop,
+                                    bottomSliceBottomCrop: bottomCrop,
+                                    expectedDisplacement: expectedDisplacement,
+                                    scenario: effectiveScenario
+                                )
+                            } else {
+                                match = ImageOverlapDetector.findOverlap(
+                                    topSlice: prevImage,
+                                    bottomSlice: cgImage,
+                                    topSliceTopCrop: prevItem.topCropInset,
+                                    topSliceBottomCrop: prevItem.bottomCropInset,
+                                    bottomSliceTopCrop: topCrop,
+                                    bottomSliceBottomCrop: bottomCrop,
+                                    expectedDisplacement: expectedDisplacement,
+                                    scenario: effectiveScenario
+                                )
+                            }
                             overlapOffset = match.offset
                             seamLineY = match.optimalSeamY
                             matchConfidence = match.confidence
                         }
+                        let seamDenom = max(1, totalCount - 1)
+                        let seamRatio = Double(index) / Double(seamDenom)
+                        onProgress?(0.45 + 0.50 * seamRatio, "正在对齐接缝 (\(index)/\(seamDenom))...")
                     }
                     
                     let detectedRedactions: [RedactionRegion] = []
@@ -307,6 +366,7 @@ public final class StitchEngine {
                     items.append(item)
                 }
                 
+                onProgress?(1.0, "拼接完成")
                 let session = StitchSession(
                     id: sessionId,
                     createdAt: Date(),
@@ -422,14 +482,33 @@ public final class StitchEngine {
     public static func trimLeadingTransitionFrames(
         slices: [(path: String, image: CGImage)]
     ) -> [(path: String, image: CGImage)] {
+        return trimLeadingTransitionFrames(slices: slices) { slice in
+            ImageOverlapDetector.prepareAnalysis(for: slice.image)
+        }
+    }
+    
+    static func trimLeadingTransitionFrames(
+        slices: [(path: String, image: CGImage)],
+        preparedLookup: ((path: String, image: CGImage)) -> PreparedSliceAnalysis?
+    ) -> [(path: String, image: CGImage)] {
         guard slices.count >= 4 else { return slices }
         
         let maxTrim = min(3, slices.count - 2)
         for startIdx in 0..<maxTrim {
-            let fwd = ImageOverlapDetector.findOverlap(topSlice: slices[startIdx].image, bottomSlice: slices[startIdx + 1].image)
-            let rev = ImageOverlapDetector.findOverlap(topSlice: slices[startIdx + 1].image, bottomSlice: slices[startIdx].image)
-            let pairConfidence = max(fwd.confidence, rev.confidence)
-            let pairOverlap = max(fwd.offset, rev.offset)
+            let pairConfidence: Double
+            let pairOverlap: CGFloat
+            if let prepA = preparedLookup(slices[startIdx]),
+               let prepB = preparedLookup(slices[startIdx + 1]) {
+                let fwd = ImageOverlapDetector.estimateCoarseOverlap(top: prepA, bottom: prepB)
+                let rev = ImageOverlapDetector.estimateCoarseOverlap(top: prepB, bottom: prepA)
+                pairConfidence = max(fwd.confidence, rev.confidence)
+                pairOverlap = max(fwd.offset, rev.offset)
+            } else {
+                let fwd = ImageOverlapDetector.findOverlap(topSlice: slices[startIdx].image, bottomSlice: slices[startIdx + 1].image)
+                let rev = ImageOverlapDetector.findOverlap(topSlice: slices[startIdx + 1].image, bottomSlice: slices[startIdx].image)
+                pairConfidence = max(fwd.confidence, rev.confidence)
+                pairOverlap = max(fwd.offset, rev.offset)
+            }
             
             if pairConfidence >= 0.40 && pairOverlap > 10 {
                 return startIdx > 0 ? Array(slices.dropFirst(startIdx)) : slices
@@ -449,9 +528,26 @@ public final class StitchEngine {
     public static func filterRedundantFrames(
         slices: [(path: String, image: CGImage)]
     ) -> [(path: String, image: CGImage)] {
+        var cache: [String: PreparedSliceAnalysis] = [:]
+        return filterRedundantFrames(slices: slices) { slice in
+            if let cached = cache[slice.path] { return cached }
+            guard let prep = ImageOverlapDetector.prepareAnalysis(for: slice.image) else { return nil }
+            cache[slice.path] = prep
+            return prep
+        }
+    }
+    
+    static func filterRedundantFrames(
+        slices: [(path: String, image: CGImage)],
+        preparedLookup: ((path: String, image: CGImage)) -> PreparedSliceAnalysis?
+    ) -> [(path: String, image: CGImage)] {
         guard slices.count >= 3 else { return slices }
         
-        let consensusZone = ImageOverlapDetector.detectConsensusScrollZone(slices: slices.map(\.image))
+        let sampleCount = min(slices.count, 5)
+        let preparedSamples = (0..<sampleCount).compactMap { preparedLookup(slices[$0]) }
+        let consensusZone = preparedSamples.count >= 2
+            ? ImageOverlapDetector.detectConsensusScrollZone(preparedSlices: preparedSamples)
+            : ImageOverlapDetector.detectConsensusScrollZone(slices: slices.map(\.image))
         let topCrop = consensusZone.topAnchorHeight
         let bottomCrop = consensusZone.bottomAnchorHeight
         
@@ -463,11 +559,20 @@ public final class StitchEngine {
             let nextSlice = slices[i]
             let h = CGFloat(currentCandidate.image.height)
             
-            // Fast downscaled scroll displacement analysis: avoids expensive subpixel & seam passes during deduplication
-            let zone = ImageOverlapDetector.detectAdaptiveScrollZone(
-                topImage: currentCandidate.image,
-                bottomImage: nextSlice.image
-            )
+            // Fast downscaled scroll displacement analysis reusing prepared grayscale buffers
+            let zone: ScrollZoneDetectionResult
+            if let prepA = preparedLookup(currentCandidate),
+               let prepB = preparedLookup(nextSlice) {
+                zone = ImageOverlapDetector.detectAdaptiveScrollZone(
+                    topPrepared: prepA,
+                    bottomPrepared: prepB
+                )
+            } else {
+                zone = ImageOverlapDetector.detectAdaptiveScrollZone(
+                    topImage: currentCandidate.image,
+                    bottomImage: nextSlice.image
+                )
+            }
             
             let activeHeight = max(1.0, h - topCrop - bottomCrop)
             let displacement = zone.scrollVelocityEstimate

@@ -10,6 +10,7 @@ public struct ProSubscriptionView: View {
     @StateObject private var quotaManager = QuotaManager.shared
     @State private var isPurchasing = false
     @State private var purchaseErrorMessage: String?
+    @State private var selectedPlan: SubscriptionTier = .lifetimePro
     
     public init() {}
     
@@ -41,10 +42,10 @@ public struct ProSubscriptionView: View {
                         }
                         #endif
                         
-                        Text(storeKit.isProUser ? "ScrollSnap Pro 永久会员" : "ScrollSnap Pro 永久买断")
+                        Text(heroTitleText)
                             .font(.system(.title2, design: .rounded).weight(.bold))
                         
-                        Text(storeKit.isProUser ? "您已解锁全部功能，享有无限制长截图拼接与无水印导出。" : "每天免费提供 2 次拼图额度。支付 ¥1.00 永久解锁全部功能，无任何订阅费。")
+                        Text(heroSubtitleText)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -123,19 +124,49 @@ public struct ProSubscriptionView: View {
                     .padding(ScrollSnapTheme.Spacing.lg)
                     .scrollSnapCard(radius: ScrollSnapTheme.Radius.xl)
                     
-                    // Purchase Action Block
-                    VStack(spacing: 12) {
-                        if storeKit.isProUser {
+                    // Plan Selection & Purchase Action Block
+                    VStack(spacing: 14) {
+                        if storeKit.currentTier == .lifetimePro {
                             HStack(spacing: 8) {
                                 Image(systemName: "checkmark.seal.fill")
                                     .foregroundStyle(Color.accentColor)
-                                Text("您已拥有永久所有权")
+                                Text("您已拥有永久会员资格")
                                     .font(.subheadline.bold())
                             }
                             .padding(.vertical, 8)
                         } else {
+                            if storeKit.currentTier == .annualPro {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "checkmark.seal.fill")
+                                        .foregroundStyle(Color.accentColor)
+                                    Text("已开通年度会员 · 全部功能已解锁")
+                                        .font(.subheadline.bold())
+                                }
+                                .padding(.vertical, 4)
+                            } else {
+                                HStack(spacing: 12) {
+                                    planOptionCard(
+                                        tier: .annualPro,
+                                        title: "年度会员",
+                                        price: storeKit.annualPriceText,
+                                        period: "/ 年",
+                                        footnote: "按年自动续费 · 随时取消",
+                                        badge: nil
+                                    )
+                                    
+                                    planOptionCard(
+                                        tier: .lifetimePro,
+                                        title: "永久会员",
+                                        price: storeKit.lifetimePriceText,
+                                        period: "买断",
+                                        footnote: "一次付费 · 永久使用",
+                                        badge: "推荐"
+                                    )
+                                }
+                            }
+                            
                             Button {
-                                executeLifetimePurchase()
+                                executePurchase(for: storeKit.currentTier == .annualPro ? .lifetimePro : selectedPlan)
                             } label: {
                                 HStack(spacing: 10) {
                                     if isPurchasing {
@@ -147,12 +178,20 @@ public struct ProSubscriptionView: View {
                                             .font(.body.bold())
                                     }
                                     
-                                    Text("支付 ¥1.00 永久买断")
+                                    Text(purchaseButtonTitle)
                                 }
                                 .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(ScrollSnapButtonStyle.heroPrimary(gradient: ScrollSnapTheme.Colors.primaryGradient))
                             .disabled(isPurchasing)
+                            
+                            if selectedPlan == .annualPro && storeKit.currentTier == .freeTier {
+                                Text("确认订阅后将通过 Apple ID 扣款，到期前 24 小时自动续费，可在系统设置中随时取消。")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.center)
+                                    .padding(.horizontal, 8)
+                            }
                         }
                         
                         // Restore Purchases
@@ -166,8 +205,8 @@ public struct ProSubscriptionView: View {
                         
                         #if DEBUG
                         // Developer Quick Unlock for Testing
-                        Button("开发测试：一键模拟解锁 PRO") {
-                            storeKit.unlockLocally()
+                        Button("开发测试：模拟解锁（\(selectedPlan.title)）") {
+                            storeKit.unlockLocally(tier: selectedPlan)
                             HapticFeedbackManager.shared.triggerSuccess()
                             dismiss()
                         }
@@ -232,11 +271,113 @@ public struct ProSubscriptionView: View {
         }
     }
     
-    private func executeLifetimePurchase() {
+    private var heroTitleText: String {
+        switch storeKit.currentTier {
+        case .lifetimePro:
+            return "ScrollSnap 永久会员"
+        case .annualPro:
+            return "ScrollSnap 年度会员"
+        case .freeTier:
+            return "解锁 ScrollSnap 会员"
+        }
+    }
+    
+    private var heroSubtitleText: String {
+        if storeKit.isProUser {
+            return "您已解锁全部功能，享有无限制长截图拼接与无水印导出。"
+        }
+        return "每天免费提供 2 次拼图额度。按年仅 \(storeKit.annualPriceText)/年，或 \(storeKit.lifetimePriceText) 永久买断。"
+    }
+    
+    private var purchaseButtonTitle: String {
+        let targetTier = storeKit.currentTier == .annualPro ? .lifetimePro : selectedPlan
+        switch targetTier {
+        case .annualPro:
+            return "开通年度会员 · \(storeKit.annualPriceText)/年"
+        case .lifetimePro:
+            return storeKit.currentTier == .annualPro
+                ? "升级为永久买断 · \(storeKit.lifetimePriceText)"
+                : "支付 \(storeKit.lifetimePriceText) 永久买断"
+        case .freeTier:
+            return ""
+        }
+    }
+    
+    @ViewBuilder
+    private func planOptionCard(
+        tier: SubscriptionTier,
+        title: String,
+        price: String,
+        period: String,
+        footnote: String,
+        badge: String?
+    ) -> some View {
+        let isSelected = selectedPlan == tier
+        Button {
+            HapticFeedbackManager.shared.triggerSelection()
+            selectedPlan = tier
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Spacer(minLength: 0)
+                    if let badge {
+                        Text(badge)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(isSelected ? .white : Color.accentColor)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(
+                                Capsule()
+                                    .fill(isSelected ? Color.accentColor : Color.accentColor.opacity(0.14))
+                            )
+                    }
+                }
+                
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text(price)
+                        .font(.system(.title3, design: .rounded).weight(.bold))
+                        .foregroundStyle(isSelected ? Color.accentColor : .primary)
+                    Text(period)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                
+                Text(footnote)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: ScrollSnapTheme.Radius.lg, style: .continuous)
+                    .fill(isSelected ? Color.accentColor.opacity(0.08) : Color(.secondarySystemGroupedBackground))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: ScrollSnapTheme.Radius.lg, style: .continuous)
+                    .stroke(isSelected ? Color.accentColor : Color.primary.opacity(0.08), lineWidth: isSelected ? 1.8 : 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+    
+    private func executePurchase(for tier: SubscriptionTier) {
         isPurchasing = true
         Task {
             do {
-                let success = try await storeKit.purchaseLifetimeUnlock()
+                let success: Bool
+                switch tier {
+                case .annualPro:
+                    success = try await storeKit.purchaseAnnualUnlock()
+                case .lifetimePro:
+                    success = try await storeKit.purchaseLifetimeUnlock()
+                case .freeTier:
+                    success = false
+                }
                 await MainActor.run {
                     self.isPurchasing = false
                     if success {
@@ -249,7 +390,7 @@ public struct ProSubscriptionView: View {
                     self.isPurchasing = false
                     #if DEBUG
                     // 调试环境下内购未配置时自动兜底本地解锁，避免卡住
-                    storeKit.unlockLocally()
+                    storeKit.unlockLocally(tier: tier)
                     HapticFeedbackManager.shared.triggerSnap()
                     dismiss()
                     #else

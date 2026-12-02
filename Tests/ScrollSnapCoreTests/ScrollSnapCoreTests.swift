@@ -1035,4 +1035,78 @@ final class ScrollSnapCoreTests: XCTestCase {
         XCTAssertEqual(seamOnSlice0 - 1600, 10.0)
         XCTAssertEqual(seamOnSlice1 - 400, 10.0)
     }
+    
+    // MARK: - 20. Subscription Tiers & Prepared Analysis Cache Tests
+    
+    func testSubscriptionTiersPricingAndPrivileges() {
+        XCTAssertEqual(SubscriptionTier.freeTier.dailyFreeLimit, 2)
+        XCTAssertFalse(SubscriptionTier.freeTier.allowsPDFAndLosslessExport)
+        
+        XCTAssertEqual(SubscriptionTier.annualPro.title, "年度会员")
+        XCTAssertEqual(SubscriptionTier.annualPro.priceDisplayText, "¥3.00 / 年")
+        XCTAssertEqual(SubscriptionTier.annualPro.dailyFreeLimit, Int.max)
+        XCTAssertTrue(SubscriptionTier.annualPro.allowsPDFAndLosslessExport)
+        
+        XCTAssertEqual(SubscriptionTier.lifetimePro.title, "永久会员")
+        XCTAssertEqual(SubscriptionTier.lifetimePro.priceDisplayText, "¥18.00 永久买断")
+        XCTAssertEqual(SubscriptionTier.lifetimePro.dailyFreeLimit, Int.max)
+        XCTAssertTrue(SubscriptionTier.lifetimePro.allowsPDFAndLosslessExport)
+    }
+    
+    func testPreparedSliceAnalysisMatchesUncachedOverlapExactly() {
+        let width = 320
+        let height = 800
+        let scrollOffset = 300
+        let img1 = makePatternedImage(width: width, height: height, verticalShift: 0)
+        let img2 = makePatternedImage(width: width, height: height, verticalShift: scrollOffset)
+        
+        guard let cg1 = img1, let cg2 = img2,
+              let prep1 = ImageOverlapDetector.prepareAnalysis(for: cg1),
+              let prep2 = ImageOverlapDetector.prepareAnalysis(for: cg2) else {
+            XCTFail("Failed to construct patterned images or prepared analyses")
+            return
+        }
+        
+        let uncached = ImageOverlapDetector.findOverlap(topSlice: cg1, bottomSlice: cg2)
+        let cached = ImageOverlapDetector.findOverlap(topPrepared: prep1, bottomPrepared: prep2)
+        
+        XCTAssertEqual(cached.offset, uncached.offset, accuracy: 0.001)
+        XCTAssertEqual(cached.confidence, uncached.confidence, accuracy: 0.0001)
+        XCTAssertEqual(cached.optimalSeamY, uncached.optimalSeamY, accuracy: 0.001)
+        
+        let coarse = ImageOverlapDetector.estimateCoarseOverlap(top: prep1, bottom: prep2)
+        XCTAssertEqual(coarse.displacement, CGFloat(scrollOffset), accuracy: 8.0)
+        XCTAssertGreaterThan(coarse.confidence, 0.70)
+    }
+    
+    private func makePatternedImage(width: Int, height: Int, verticalShift: Int) -> CGImage? {
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        var pixels = [UInt8](repeating: 255, count: width * height * 4)
+        for y in 0..<height {
+            let worldY = y + verticalShift
+            for x in 0..<width {
+                let idx = (y * width + x) * 4
+                let stripe = ((worldY / 24) * 37 + (x / 18) * 19) & 0xFF
+                let bar: UInt8 = (worldY % 60 < 8 && x > 24 && x < width - 24) ? 40 : UInt8((120 + stripe) & 0xFF)
+                pixels[idx] = bar
+                pixels[idx + 1] = UInt8((bar &+ 30) & 0xFF)
+                pixels[idx + 2] = UInt8((bar &+ 60) & 0xFF)
+                pixels[idx + 3] = 255
+            }
+        }
+        guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
+        return CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: width * 4,
+            space: colorSpace,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        )
+    }
 }

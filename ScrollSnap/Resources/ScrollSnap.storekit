@@ -5,23 +5,23 @@
   ],
   "products" : [
     {
-      "displayPrice" : "1.00",
+      "displayPrice" : "18.00",
       "familyShareable" : true,
       "internalID" : "6499887711",
       "localizations" : [
         {
-          "description" : "永久解锁无限长截图拼接、端侧隐私脱敏、全文OCR提取与3D摄影棚制图特权",
-          "displayName" : "ScrollSnap 永久终身买断",
+          "description" : "永久解锁无限次长截图拼接、无水印导出、隐私打码与九宫格切图",
+          "displayName" : "ScrollSnap 永久会员",
           "locale" : "zh_CN"
         },
         {
-          "description" : "Lifetime access to unlimited long screenshots, on-device Vision privacy redaction, and 3D studio.",
+          "description" : "Lifetime access to unlimited long screenshots, clean export, privacy redaction, and slicing.",
           "displayName" : "ScrollSnap Lifetime Pro",
           "locale" : "en_US"
         }
       ],
       "productID" : "com.scrollsnap.lifetime.tier1",
-      "referenceName" : "ScrollSnap 永久买断 (Tier 1)",
+      "referenceName" : "ScrollSnap 永久买断 (¥18)",
       "type" : "NonConsumable"
     }
   ],
@@ -81,7 +81,52 @@
     ]
   },
   "subscriptionGroups" : [
+    {
+      "id" : "6499887720",
+      "localizations" : [
+        {
+          "description" : "解锁无限长截图与无水印导出",
+          "displayName" : "ScrollSnap Pro",
+          "locale" : "zh_CN"
+        }
+      ],
+      "name" : "ScrollSnap Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
 
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "3.00",
+          "familyShareable" : true,
+          "groupNumber" : 1,
+          "internalID" : "6499887721",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "按年订阅，不限次数长截图与无水印导出",
+              "displayName" : "ScrollSnap 年度会员",
+              "locale" : "zh_CN"
+            },
+            {
+              "description" : "Annual access to unlimited long screenshots and watermark-free export.",
+              "displayName" : "ScrollSnap Annual Pro",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.scrollsnap.annual.tier1",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "ScrollSnap 年度会员 (¥3/年)",
+          "subscriptionGroupID" : "6499887720",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        }
+      ]
+    }
   ],
   "version" : {
     "major" : 3,

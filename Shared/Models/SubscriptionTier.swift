@@ -2,6 +2,7 @@ import Foundation
 
 public enum SubscriptionTier: String, CaseIterable, Identifiable {
     case freeTier
+    case annualPro
     case lifetimePro
     
     public var id: String { rawValue }
@@ -10,6 +11,8 @@ public enum SubscriptionTier: String, CaseIterable, Identifiable {
         switch self {
         case .freeTier:
             return "免费体验"
+        case .annualPro:
+            return "年度会员"
         case .lifetimePro:
             return "永久会员"
         }
@@ -19,8 +22,10 @@ public enum SubscriptionTier: String, CaseIterable, Identifiable {
         switch self {
         case .freeTier:
             return "每天免费 2 次"
+        case .annualPro:
+            return "¥3.00 / 年"
         case .lifetimePro:
-            return "¥1.00 永久买断"
+            return "¥18.00 永久买断"
         }
     }
     
@@ -28,34 +33,24 @@ public enum SubscriptionTier: String, CaseIterable, Identifiable {
         switch self {
         case .freeTier:
             return 2
-        case .lifetimePro:
+        case .annualPro, .lifetimePro:
             return Int.max
         }
     }
     
     public var allowsFullAnnotationSuite: Bool {
-        switch self {
-        case .freeTier:
-            return true // Basic annotations free
-        case .lifetimePro:
-            return true
-        }
+        true
     }
     
     public var allowsSocialNineGridSlicing: Bool {
-        switch self {
-        case .freeTier:
-            return true
-        case .lifetimePro:
-            return true
-        }
+        true
     }
     
     public var allowsPDFAndLosslessExport: Bool {
         switch self {
         case .freeTier:
-            return false // Premium export requires ¥1 lifetime unlock
-        case .lifetimePro:
+            return false
+        case .annualPro, .lifetimePro:
             return true
         }
     }

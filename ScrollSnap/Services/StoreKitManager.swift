@@ -6,20 +6,39 @@ public final class StoreKitManager: ObservableObject {
     public static let shared = StoreKitManager()
     
     private let keyLocalProUnlocked = "ScrollSnap_IsLifetimeProUnlocked"
+    private let keyLocalTier = "ScrollSnap_LocalTier"
     
     @Published public private(set) var isProUser: Bool = false
     @Published public private(set) var currentTier: SubscriptionTier = .freeTier
     @Published public private(set) var availableProducts: [Product] = []
     
-    /// Product ID for ¥1.00 Permanent Lifetime Unlock (Tier 1 Non-Consumable)
+    /// Product IDs: ¥3.00/year Auto-Renewable Subscription & ¥18.00 Permanent Lifetime Unlock
+    public static let annualTier1ProductId = "com.scrollsnap.annual.tier1"
     public static let lifetimeTier1ProductId = "com.scrollsnap.lifetime.tier1"
+    
+    public var annualProduct: Product? {
+        availableProducts.first(where: { $0.id == Self.annualTier1ProductId })
+    }
+    
+    public var lifetimeProduct: Product? {
+        availableProducts.first(where: { $0.id == Self.lifetimeTier1ProductId })
+    }
+    
+    public var annualPriceText: String {
+        annualProduct?.displayPrice ?? "¥3.00"
+    }
+    
+    public var lifetimePriceText: String {
+        lifetimeProduct?.displayPrice ?? "¥18.00"
+    }
     
     private var transactionListener: Task<Void, Never>?
     
     private init() {
         if UserDefaults.standard.bool(forKey: keyLocalProUnlocked) {
+            let savedRaw = UserDefaults.standard.string(forKey: keyLocalTier) ?? SubscriptionTier.lifetimePro.rawValue
             self.isProUser = true
-            self.currentTier = .lifetimePro
+            self.currentTier = SubscriptionTier(rawValue: savedRaw) ?? .lifetimePro
         }
         transactionListener = listenForTransactions()
         Task {
@@ -44,17 +63,28 @@ public final class StoreKitManager: ObservableObject {
     }
     
     public func updatePurchasedStatus() async {
+        var foundTier: SubscriptionTier? = nil
         for await result in Transaction.currentEntitlements {
             if case .verified(let transaction) = result, transaction.revocationDate == nil {
-                UserDefaults.standard.set(true, forKey: keyLocalProUnlocked)
-                self.isProUser = true
-                self.currentTier = .lifetimePro
-                return
+                if transaction.productID == Self.lifetimeTier1ProductId {
+                    foundTier = .lifetimePro
+                    break
+                } else if transaction.productID == Self.annualTier1ProductId {
+                    foundTier = .annualPro
+                }
             }
         }
-        if UserDefaults.standard.bool(forKey: keyLocalProUnlocked) {
+        if let tier = foundTier {
+            UserDefaults.standard.set(true, forKey: keyLocalProUnlocked)
+            UserDefaults.standard.set(tier.rawValue, forKey: keyLocalTier)
             self.isProUser = true
-            self.currentTier = .lifetimePro
+            self.currentTier = tier
+            return
+        }
+        if UserDefaults.standard.bool(forKey: keyLocalProUnlocked) {
+            let savedRaw = UserDefaults.standard.string(forKey: keyLocalTier) ?? SubscriptionTier.lifetimePro.rawValue
+            self.isProUser = true
+            self.currentTier = SubscriptionTier(rawValue: savedRaw) ?? .lifetimePro
         } else {
             self.isProUser = false
             self.currentTier = .freeTier
@@ -63,26 +93,34 @@ public final class StoreKitManager: ObservableObject {
     
     public func fetchProducts() async {
         do {
-            let products = try await Product.products(for: [Self.lifetimeTier1ProductId])
+            let products = try await Product.products(for: [Self.annualTier1ProductId, Self.lifetimeTier1ProductId])
             self.availableProducts = products
         } catch {
             self.availableProducts = []
         }
     }
     
+    public func purchaseAnnualUnlock() async throws -> Bool {
+        return try await purchaseProduct(id: Self.annualTier1ProductId, fallbackTier: .annualPro)
+    }
+    
     public func purchaseLifetimeUnlock() async throws -> Bool {
-        if let product = availableProducts.first(where: { $0.id == Self.lifetimeTier1ProductId }) {
+        return try await purchaseProduct(id: Self.lifetimeTier1ProductId, fallbackTier: .lifetimePro)
+    }
+    
+    private func purchaseProduct(id productId: String, fallbackTier: SubscriptionTier) async throws -> Bool {
+        if let product = availableProducts.first(where: { $0.id == productId }) {
             return try await purchase(product: product)
         }
         
-        let products = (try? await Product.products(for: [Self.lifetimeTier1ProductId])) ?? []
+        let products = (try? await Product.products(for: [productId])) ?? []
         if let product = products.first {
             return try await purchase(product: product)
         }
         
         #if DEBUG
         // 开发者/本地调试环境兜底：当未连接 App Store Connect 内购配置时，直接本地解锁 Pro
-        unlockLocally()
+        unlockLocally(tier: fallbackTier)
         return true
         #else
         // 正式发布环境：必须连接苹果 App Store 官方服务器发起真实交易
@@ -90,14 +128,16 @@ public final class StoreKitManager: ObservableObject {
         #endif
     }
     
-    public func unlockLocally() {
+    public func unlockLocally(tier: SubscriptionTier = .lifetimePro) {
         UserDefaults.standard.set(true, forKey: keyLocalProUnlocked)
+        UserDefaults.standard.set(tier.rawValue, forKey: keyLocalTier)
         self.isProUser = true
-        self.currentTier = .lifetimePro
+        self.currentTier = tier
     }
     
     public func resetToFree() {
         UserDefaults.standard.set(false, forKey: keyLocalProUnlocked)
+        UserDefaults.standard.removeObject(forKey: keyLocalTier)
         self.isProUser = false
         self.currentTier = .freeTier
     }

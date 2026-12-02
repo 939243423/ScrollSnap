@@ -8,6 +8,9 @@ import UniformTypeIdentifiers
 #if canImport(ReplayKit)
 import ReplayKit
 #endif
+#if canImport(UIKit)
+import UIKit
+#endif
 
 private struct MovieFile: Transferable {
     let url: URL
@@ -52,6 +55,7 @@ public struct HomeStitchView: View {
     @State private var isDismissedRecentVideo = false
     @State private var isDismissedClipboardURL = false
     @State private var processingStatusMessage = "正在拼接长图..."
+    @State private var processingProgress: Double? = nil
     @State private var completedStitchFiles: [CompletedStitchItem] = []
     @State private var isShowingClearHistoryAlert: Bool = false
     
@@ -100,7 +104,7 @@ public struct HomeStitchView: View {
                                 Image(systemName: "checkmark.seal.fill")
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundStyle(Color.accentColor)
-                                Text("永久会员")
+                                Text(storeKit.currentTier == .lifetimePro ? "永久会员" : "年度会员")
                                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                                     .foregroundStyle(.primary)
                             }
@@ -184,7 +188,11 @@ public struct HomeStitchView: View {
                     toastOverlayView
                 }
             }
-            .scrollSnapLoadingHUD(isPresented: isProcessingStitch, message: processingStatusMessage)
+            .scrollSnapLoadingHUD(
+                isPresented: isProcessingStitch,
+                message: processingStatusMessage,
+                progress: processingProgress
+            )
         }
     }
     
@@ -849,6 +857,18 @@ public struct HomeStitchView: View {
     
     // MARK: - Actions
     
+    @MainActor
+    private func updateStitchProgress(_ value: Double?, message: String) {
+        self.processingProgress = value
+        self.processingStatusMessage = message
+    }
+    
+    @MainActor
+    private func finishProcessingHUD() {
+        self.isProcessingStitch = false
+        self.processingProgress = nil
+    }
+    
     private func refreshActiveBroadcastSlices() {
         self.activeBroadcastSlices = SharedStore.shared.listActiveBroadcastSlicePaths()
     }
@@ -859,25 +879,35 @@ public struct HomeStitchView: View {
             return
         }
         guard !activeBroadcastSlices.isEmpty else { return }
+        processingProgress = 0.05
         processingStatusMessage = "正在拼接录屏画面..."
         isProcessingStitch = true
         
         Task {
+            #if canImport(UIKit)
+            let bgToken = BackgroundTaskToken(name: "ScrollSnap.BroadcastStitch")
+            defer { bgToken.end() }
+            #endif
+            
             do {
                 let session = try await StitchEngine.shared.stitchSlices(
                     fileRelativePaths: activeBroadcastSlices,
                     source: .replayKitBroadcast,
                     presetMode: .smartAuto
-                )
+                ) { progress, message in
+                    Task { @MainActor in
+                        self.updateStitchProgress(progress, message: message)
+                    }
+                }
                 await MainActor.run {
                     self.activeSessionToEdit = session
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                     SharedStore.shared.resetActiveBroadcastSession()
                     refreshActiveBroadcastSlices()
                 }
             } catch {
                 await MainActor.run {
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                     self.showToast(message: "录屏未提取到足够的重合画面，请重新录制")
                 }
             }
@@ -892,9 +922,15 @@ public struct HomeStitchView: View {
             return
         }
         
-        processingStatusMessage = "正在读取并拼接截图..."
+        processingProgress = 0.02
+        processingStatusMessage = "正在读取截图..."
         isProcessingStitch = true
         Task {
+            #if canImport(UIKit)
+            let bgToken = BackgroundTaskToken(name: "ScrollSnap.PhotoPickerStitch")
+            defer { bgToken.end() }
+            #endif
+            
             struct LoadedCandidate {
                 let originalIndex: Int
                 let data: Data
@@ -902,16 +938,23 @@ public struct HomeStitchView: View {
             }
             
             var candidates: [LoadedCandidate] = []
+            let totalItems = items.count
             for (index, item) in items.enumerated() {
                 if let data = try? await item.loadTransferable(type: Data.self) {
                     let date = ExifDateParser.extractCaptureDate(from: data)
                     candidates.append(LoadedCandidate(originalIndex: index, data: data, captureDate: date))
                 }
+                await MainActor.run {
+                    self.updateStitchProgress(
+                        0.02 + 0.23 * Double(index + 1) / Double(max(1, totalItems)),
+                        message: "正在读取截图 (\(index + 1)/\(totalItems))..."
+                    )
+                }
             }
             
             guard candidates.count >= 2 else {
                 await MainActor.run {
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                     self.selectedPhotoItems.removeAll()
                     self.showToast(message: "请至少选择 2 张连续截图进行拼接")
                 }
@@ -952,7 +995,7 @@ public struct HomeStitchView: View {
             
             guard paths.count >= 2 else {
                 await MainActor.run {
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                     self.selectedPhotoItems.removeAll()
                     self.showToast(message: "请至少选择 2 张连续截图进行拼接")
                 }
@@ -964,15 +1007,19 @@ public struct HomeStitchView: View {
                     fileRelativePaths: paths,
                     source: .photoLibrary,
                     presetMode: .smartAuto
-                )
+                ) { progress, message in
+                    Task { @MainActor in
+                        self.updateStitchProgress(0.25 + 0.75 * progress, message: message)
+                    }
+                }
                 await MainActor.run {
                     self.activeSessionToEdit = session
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                     self.selectedPhotoItems.removeAll()
                 }
             } catch {
                 await MainActor.run {
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                     self.selectedPhotoItems.removeAll()
                     self.showToast(message: "截图无明显连续重合部分，请检查选取")
                 }
@@ -988,9 +1035,15 @@ public struct HomeStitchView: View {
             return
         }
         
-        processingStatusMessage = "正在提取视频画面..."
+        processingProgress = 0.02
+        processingStatusMessage = "正在导入录屏视频..."
         isProcessingStitch = true
         Task {
+            #if canImport(UIKit)
+            let bgToken = BackgroundTaskToken(name: "ScrollSnap.VideoPickerStitch")
+            defer { bgToken.end() }
+            #endif
+            
             let importId = UUID()
             var tempURL: URL?
             defer {
@@ -1009,7 +1062,7 @@ public struct HomeStitchView: View {
             
             guard let videoURL = tempURL else {
                 await MainActor.run {
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                     self.selectedVideoPickerItems.removeAll()
                     self.showToast(message: "无法直接读取选中的视频，请确认相册权限或重试")
                 }
@@ -1018,18 +1071,30 @@ public struct HomeStitchView: View {
             
             let avAsset = AVAsset(url: videoURL)
             do {
-                let frames = try await VideoFrameExtractor.shared.extractFrames(from: avAsset) { current, total in
-                    Task { @MainActor in
-                        HapticFeedbackManager.shared.triggerDialDetent()
+                let frames = try await VideoFrameExtractor.shared.extractFrames(
+                    from: avAsset,
+                    onProgress: { _, _ in
+                        Task { @MainActor in
+                            HapticFeedbackManager.shared.triggerDialDetent()
+                        }
+                    },
+                    onDetailedProgress: { ratio, message in
+                        Task { @MainActor in
+                            self.updateStitchProgress(0.05 + 0.55 * ratio, message: message)
+                        }
                     }
-                }
+                )
                 guard frames.count >= 2 else {
                     await MainActor.run {
-                        self.isProcessingStitch = false
+                        self.finishProcessingHUD()
                         self.selectedVideoPickerItems.removeAll()
                         self.showToast(message: "视频中未检测到足够的滑动画面")
                     }
                     return
+                }
+                
+                await MainActor.run {
+                    self.updateStitchProgress(0.62, message: "正在准备拼接画面...")
                 }
                 
                 var paths: [String] = []
@@ -1040,15 +1105,22 @@ public struct HomeStitchView: View {
                     }
                 }
                 
-                let session = try await StitchEngine.shared.stitchSlices(fileRelativePaths: paths, source: .replayKitBroadcast)
+                let session = try await StitchEngine.shared.stitchSlices(
+                    fileRelativePaths: paths,
+                    source: .replayKitBroadcast
+                ) { progress, message in
+                    Task { @MainActor in
+                        self.updateStitchProgress(0.65 + 0.35 * progress, message: message)
+                    }
+                }
                 await MainActor.run {
                     self.activeSessionToEdit = session
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                     self.selectedVideoPickerItems.removeAll()
                 }
             } catch {
                 await MainActor.run {
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                     self.selectedVideoPickerItems.removeAll()
                     self.showToast(message: "视频抽帧拼接失败: \(error.localizedDescription)")
                 }
@@ -1062,7 +1134,8 @@ public struct HomeStitchView: View {
             return
         }
         
-        processingStatusMessage = "正在读取并拼接 \(assets.count) 张截图..."
+        processingProgress = 0.02
+        processingStatusMessage = "正在读取 \(assets.count) 张截图..."
         isProcessingStitch = true
         let imageManager = PHImageManager.default()
         let requestOptions = PHImageRequestOptions()
@@ -1071,11 +1144,17 @@ public struct HomeStitchView: View {
         requestOptions.isNetworkAccessAllowed = true
         
         Task.detached(priority: .userInitiated) {
+            #if canImport(UIKit)
+            let bgToken = await MainActor.run { BackgroundTaskToken(name: "ScrollSnap.QuickSave") }
+            defer { Task { @MainActor in bgToken.end() } }
+            #endif
+            
             let importId = UUID()
             defer { SharedStore.shared.cleanupImportDirectory(importId: importId) }
             
             var paths: [String] = []
             let sortedAssets = assets.sorted { ($0.creationDate ?? Date.distantPast) < ($1.creationDate ?? Date.distantPast) }
+            let totalAssets = sortedAssets.count
             for (index, asset) in sortedAssets.enumerated() {
                 imageManager.requestImageDataAndOrientation(for: asset, options: requestOptions) { data, _, _, _ in
                     if let data = data,
@@ -1083,18 +1162,34 @@ public struct HomeStitchView: View {
                         paths.append(path)
                     }
                 }
+                await MainActor.run {
+                    self.updateStitchProgress(
+                        0.02 + 0.20 * Double(index + 1) / Double(max(1, totalAssets)),
+                        message: "正在读取截图 (\(index + 1)/\(totalAssets))..."
+                    )
+                }
             }
             
             guard paths.count >= 2 else {
                 await MainActor.run {
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                     self.showToast(message: "相册未能获取到完整截图数据，请检查网络或重新选取")
                 }
                 return
             }
             
             do {
-                let session = try await StitchEngine.shared.stitchSlices(fileRelativePaths: paths, source: .photoLibrary)
+                let session = try await StitchEngine.shared.stitchSlices(
+                    fileRelativePaths: paths,
+                    source: .photoLibrary
+                ) { progress, message in
+                    Task { @MainActor in
+                        self.updateStitchProgress(0.22 + 0.68 * progress, message: message)
+                    }
+                }
+                await MainActor.run {
+                    self.updateStitchProgress(0.92, message: "正在生成高清长图...")
+                }
                 let tempOutput = FileManager.default.temporaryDirectory.appendingPathComponent("ScrollSnap_\(Int(Date().timeIntervalSince1970)).jpg")
                 defer {
                     try? FileManager.default.removeItem(at: tempOutput)
@@ -1130,7 +1225,7 @@ public struct HomeStitchView: View {
                 #endif
                 
                 await MainActor.run {
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                     self.quotaManager.recordStitchUsage()
                     #if canImport(UIKit)
                     self.lastSavedImage = savedPreview
@@ -1145,7 +1240,7 @@ public struct HomeStitchView: View {
                 }
             } catch {
                 await MainActor.run {
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                     self.showToast(message: "截图无明显连续重合部分，请检查选取")
                 }
             }
@@ -1158,7 +1253,8 @@ public struct HomeStitchView: View {
             return
         }
         
-        processingStatusMessage = "正在拼接截图..."
+        processingProgress = 0.02
+        processingStatusMessage = "正在读取截图..."
         isProcessingStitch = true
         let imageManager = PHImageManager.default()
         let requestOptions = PHImageRequestOptions()
@@ -1167,11 +1263,17 @@ public struct HomeStitchView: View {
         requestOptions.isNetworkAccessAllowed = true
         
         Task.detached(priority: .userInitiated) {
+            #if canImport(UIKit)
+            let bgToken = await MainActor.run { BackgroundTaskToken(name: "ScrollSnap.RecentStitch") }
+            defer { Task { @MainActor in bgToken.end() } }
+            #endif
+            
             let importId = UUID()
             defer { SharedStore.shared.cleanupImportDirectory(importId: importId) }
             
             var paths: [String] = []
             let sortedAssets = assets.sorted { ($0.creationDate ?? Date.distantPast) < ($1.creationDate ?? Date.distantPast) }
+            let totalAssets = sortedAssets.count
             for (index, asset) in sortedAssets.enumerated() {
                 imageManager.requestImageDataAndOrientation(for: asset, options: requestOptions) { data, _, _, _ in
                     if let data = data,
@@ -1179,11 +1281,17 @@ public struct HomeStitchView: View {
                         paths.append(path)
                     }
                 }
+                await MainActor.run {
+                    self.updateStitchProgress(
+                        0.02 + 0.23 * Double(index + 1) / Double(max(1, totalAssets)),
+                        message: "正在读取截图 (\(index + 1)/\(totalAssets))..."
+                    )
+                }
             }
             
             guard paths.count >= 2 else {
                 await MainActor.run {
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                     self.showToast(message: "相册未能获取到完整截图数据，请检查网络或重新选取")
                 }
                 return
@@ -1193,14 +1301,18 @@ public struct HomeStitchView: View {
                 fileRelativePaths: paths,
                 source: .photoLibrary,
                 sourceAssetIdentifiers: sortedAssets.map(\.localIdentifier)
-            ) {
+            ) { progress, message in
+                Task { @MainActor in
+                    self.updateStitchProgress(0.25 + 0.75 * progress, message: message)
+                }
+            } {
                 await MainActor.run {
                     self.activeSessionToEdit = session
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                 }
             } else {
                 await MainActor.run {
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                     self.showToast(message: "截图无明显连续重合部分，请检查选取")
                 }
             }
@@ -1213,7 +1325,8 @@ public struct HomeStitchView: View {
             return
         }
         
-        processingStatusMessage = "正在提取并合成长图..."
+        processingProgress = 0.02
+        processingStatusMessage = "正在读取相册录屏..."
         isProcessingStitch = true
         let options = PHVideoRequestOptions()
         options.isNetworkAccessAllowed = true
@@ -1222,28 +1335,45 @@ public struct HomeStitchView: View {
         PHImageManager.default().requestAVAsset(forVideo: asset, options: options) { avAsset, _, _ in
             guard let avAsset = avAsset else {
                 Task { @MainActor in
-                    self.isProcessingStitch = false
+                    self.finishProcessingHUD()
                     self.showToast(message: "无法读取视频，可能正在从 iCloud 下载")
                 }
                 return
             }
             
             Task.detached(priority: .userInitiated) {
+                #if canImport(UIKit)
+                let bgToken = await MainActor.run { BackgroundTaskToken(name: "ScrollSnap.VideoAssetStitch") }
+                defer { Task { @MainActor in bgToken.end() } }
+                #endif
+                
                 let importId = UUID()
                 defer { SharedStore.shared.cleanupImportDirectory(importId: importId) }
                 
                 do {
-                    let frames = try await VideoFrameExtractor.shared.extractFrames(from: avAsset) { current, total in
-                        Task { @MainActor in
-                            HapticFeedbackManager.shared.triggerDialDetent()
+                    let frames = try await VideoFrameExtractor.shared.extractFrames(
+                        from: avAsset,
+                        onProgress: { _, _ in
+                            Task { @MainActor in
+                                HapticFeedbackManager.shared.triggerDialDetent()
+                            }
+                        },
+                        onDetailedProgress: { ratio, message in
+                            Task { @MainActor in
+                                self.updateStitchProgress(0.05 + 0.50 * ratio, message: message)
+                            }
                         }
-                    }
+                    )
                     guard frames.count >= 2 else {
                         await MainActor.run {
-                            self.isProcessingStitch = false
+                            self.finishProcessingHUD()
                             self.showToast(message: "视频未能提取到足够的滚动画面")
                         }
                         return
+                    }
+                    
+                    await MainActor.run {
+                        self.updateStitchProgress(0.58, message: "正在准备拼接画面...")
                     }
                     
                     var paths: [String] = []
@@ -1254,18 +1384,27 @@ public struct HomeStitchView: View {
                         }
                     }
                     
+                    let stitchEnd = openInEditor ? 1.0 : 0.90
                     let session = try await StitchEngine.shared.stitchSlices(
                         fileRelativePaths: paths,
                         source: .photoLibrary,
                         sourceAssetIdentifiers: [asset.localIdentifier]
-                    )
+                    ) { progress, message in
+                        Task { @MainActor in
+                            self.updateStitchProgress(0.60 + (stitchEnd - 0.60) * progress, message: message)
+                        }
+                    }
                     
                     if openInEditor {
                         await MainActor.run {
                             self.activeSessionToEdit = session
-                            self.isProcessingStitch = false
+                            self.finishProcessingHUD()
                         }
                         return
+                    }
+                    
+                    await MainActor.run {
+                        self.updateStitchProgress(0.93, message: "正在生成高清长图...")
                     }
                     
                     let tempOutput = FileManager.default.temporaryDirectory.appendingPathComponent("ScrollSnap_Video_\(Int(Date().timeIntervalSince1970)).jpg")
@@ -1303,7 +1442,7 @@ public struct HomeStitchView: View {
                     #endif
                     
                     await MainActor.run {
-                        self.isProcessingStitch = false
+                        self.finishProcessingHUD()
                         self.quotaManager.recordStitchUsage()
                         #if canImport(UIKit)
                         self.lastSavedImage = savedPreview
@@ -1318,7 +1457,7 @@ public struct HomeStitchView: View {
                     }
                 } catch {
                     await MainActor.run {
-                        self.isProcessingStitch = false
+                        self.finishProcessingHUD()
                         self.showToast(message: "视频画面未能找到足够重合部分，请放慢滑动速度重试")
                     }
                 }
@@ -1762,3 +1901,25 @@ private struct ActionShortcutGuideSheet: View {
         }
     }
 }
+
+#if canImport(UIKit)
+/// Guards UIApplication background execution so switching away from ScrollSnap mid-stitch
+/// keeps extraction/stitching running safely within iOS's background task window (~25-30s).
+@MainActor
+private final class BackgroundTaskToken {
+    private var identifier: UIBackgroundTaskIdentifier = .invalid
+    
+    init(name: String) {
+        identifier = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            self?.end()
+        }
+    }
+    
+    func end() {
+        guard identifier != .invalid else { return }
+        let id = identifier
+        identifier = .invalid
+        UIApplication.shared.endBackgroundTask(id)
+    }
+}
+#endif

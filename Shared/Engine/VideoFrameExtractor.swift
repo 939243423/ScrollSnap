@@ -15,12 +15,15 @@ public final class VideoFrameExtractor {
     public func extractFrames(
         from asset: AVAsset,
         maxKeyframes: Int = 30,
-        candidateStepSeconds: Double = 0.04, // High-frequency 25 fps candidate sampling for rapid flick resilience
-        onProgress: ((Int, Int) -> Void)? = nil
+        candidateStepSeconds: Double = 0.065, // ~15.4 fps probe rate: fast Pass 1 decoding while preserving >= 30% overlap on quick flicks
+        onProgress: ((Int, Int) -> Void)? = nil,
+        onDetailedProgress: (@Sendable (Double, String) -> Void)? = nil
     ) async throws -> [UIImage] {
         #if canImport(UIKit)
         let duration = CMTimeGetSeconds(asset.duration)
         guard duration > 0.5 else { return [] }
+        
+        onDetailedProgress?(0.02, "正在读取录屏信息...")
         
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
@@ -32,16 +35,14 @@ public final class VideoFrameExtractor {
         let endTime = max(startTime + 0.3, duration - 0.25)
         
         // Dynamic adaptive candidate probe rate:
-        // Shorter recordings (<= 12s): 25 fps (0.04s) for high flick responsiveness
-        // Medium recordings (12s - 30s): 20 fps (0.05s)
-        // Long recordings (> 30s): 16.7 fps (0.06s) to conserve memory and accelerate processing
+        // Pass 1 only picks keyframe timestamps; Pass 2 still extracts full-res native frames, so overlap precision is unaffected.
         let effectiveStep: Double
         if duration <= 12.0 {
             effectiveStep = candidateStepSeconds
         } else if duration <= 30.0 {
-            effectiveStep = max(candidateStepSeconds, 0.05)
+            effectiveStep = max(candidateStepSeconds, 0.075)
         } else {
-            effectiveStep = max(candidateStepSeconds, 0.06)
+            effectiveStep = max(candidateStepSeconds, 0.09)
         }
         
         var candidateTimes: [CMTime] = []
@@ -57,34 +58,42 @@ public final class VideoFrameExtractor {
         // Memory-safe: decodes small thumbnails for optical displacement analysis with zero memory pressure.
         generator.maximumSize = CGSize(width: 160, height: 360)
         
-        // Dynamic Scroll Zone Probe across candidates to isolate active scrolling content
+        // Dynamic Scroll Zone Probe across candidates (cache decoded thumbnails so Pass 1 never decodes them twice)
+        var probeImageCache: [Int: CGImage] = [:]
         var activeTopRatio: Double = 0.12
         var activeBottomRatio: Double = 0.08
         if candidateTimes.count >= 4 {
-            let testIndices = [1, min(4, candidateTimes.count - 1), min(10, candidateTimes.count - 1), min(20, candidateTimes.count - 1)]
-            for idx in testIndices {
-                if let img0 = try? generator.copyCGImage(at: candidateTimes[0], actualTime: nil),
-                   let img1 = try? generator.copyCGImage(at: candidateTimes[idx], actualTime: nil) {
-                    let zone = ImageOverlapDetector.detectAdaptiveScrollZone(topImage: img0, bottomImage: img1)
-                    let h = Double(img0.height)
-                    if h > 50 && zone.confidence > 0.40 && zone.scrollVelocityEstimate > 8 {
-                        if zone.topAnchorHeight > 10 {
-                            activeTopRatio = max(0.08, min(0.65, Double(zone.topAnchorHeight) / h))
+            if let img0 = try? generator.copyCGImage(at: candidateTimes[0], actualTime: nil) {
+                probeImageCache[0] = img0
+                let testIndices = [1, min(4, candidateTimes.count - 1), min(10, candidateTimes.count - 1), min(20, candidateTimes.count - 1)]
+                for idx in testIndices {
+                    if let img1 = probeImageCache[idx] ?? (try? generator.copyCGImage(at: candidateTimes[idx], actualTime: nil)) {
+                        probeImageCache[idx] = img1
+                        let zone = ImageOverlapDetector.detectAdaptiveScrollZone(topImage: img0, bottomImage: img1)
+                        let h = Double(img0.height)
+                        if h > 50 && zone.confidence > 0.40 && zone.scrollVelocityEstimate > 8 {
+                            if zone.topAnchorHeight > 10 {
+                                activeTopRatio = max(0.08, min(0.65, Double(zone.topAnchorHeight) / h))
+                            }
+                            if zone.bottomAnchorHeight > 10 {
+                                activeBottomRatio = max(0.04, min(0.35, Double(zone.bottomAnchorHeight) / h))
+                            }
+                            break
                         }
-                        if zone.bottomAnchorHeight > 10 {
-                            activeBottomRatio = max(0.04, min(0.35, Double(zone.bottomAnchorHeight) / h))
-                        }
-                        break
                     }
                 }
             }
         }
         
         var candidates: [CandidateFrameSignature] = []
+        let totalCandidates = candidateTimes.count
+        let progressStride = max(1, totalCandidates / 24)
         
-        for cmTime in candidateTimes {
+        for (idx, cmTime) in candidateTimes.enumerated() {
             autoreleasepool {
-                if let cgImage = try? generator.copyCGImage(at: cmTime, actualTime: nil) {
+                let cachedOrDecoded = probeImageCache.removeValue(forKey: idx)
+                    ?? (try? generator.copyCGImage(at: cmTime, actualTime: nil))
+                if let cgImage = cachedOrDecoded {
                     if let sig = extractCandidateSignature(
                         cgImage: cgImage,
                         time: cmTime,
@@ -94,6 +103,10 @@ public final class VideoFrameExtractor {
                         candidates.append(sig)
                     }
                 }
+            }
+            if idx % progressStride == 0 || idx == totalCandidates - 1 {
+                let ratio = Double(idx + 1) / Double(totalCandidates)
+                onDetailedProgress?(0.04 + 0.56 * ratio, "正在分析录屏节奏 (\(idx + 1)/\(totalCandidates))...")
             }
         }
         
@@ -199,6 +212,8 @@ public final class VideoFrameExtractor {
                     let uiImage = UIImage(cgImage: cgImage)
                     keyframes.append(uiImage)
                     onProgress?(index + 1, selectedTimes.count)
+                    let extractRatio = Double(index + 1) / Double(selectedTimes.count)
+                    onDetailedProgress?(0.60 + 0.40 * extractRatio, "正在提取高清关键帧 (\(index + 1)/\(selectedTimes.count))...")
                 }
             }
         }
