@@ -517,10 +517,28 @@ public final class TiledImageRenderer {
                 context.strokePath()
                 
             case .pixelateMosaic:
-                let blockSize = max(10.0 * lineScale, scaledLineWidth * 0.8)
+                let blockSize = max(10.0 * lineScale, scaledLineWidth * 0.65)
+                var drawnCells = Set<String>()
                 for pt in stroke.points {
-                    let rect = CGRect(x: pt.x * scaleX - blockSize / 2, y: pt.y * scaleY - blockSize / 2, width: blockSize, height: blockSize)
-                    applyRedaction(in: context, rect: rect, style: .pixelatedMosaic)
+                    let cx = pt.x * scaleX
+                    let cy = pt.y * scaleY
+                    let cellCol = Int(floor(cx / blockSize))
+                    let cellRow = Int(floor(cy / blockSize))
+                    for dRow in -1...1 {
+                        for dCol in -1...1 {
+                            let r = cellRow + dRow
+                            let c = cellCol + dCol
+                            let cellCenter = CGPoint(x: (CGFloat(c) + 0.5) * blockSize, y: (CGFloat(r) + 0.5) * blockSize)
+                            guard hypot(cellCenter.x - cx, cellCenter.y - cy) <= max(scaledLineWidth * 0.55, blockSize * 0.8) else { continue }
+                            let key = "\(c)_\(r)"
+                            guard drawnCells.insert(key).inserted else { continue }
+                            let cellRect = CGRect(x: CGFloat(c) * blockSize, y: CGFloat(r) * blockSize, width: blockSize, height: blockSize)
+                            let sampled = sampleBackingColor(in: context, rect: cellRect)
+                            let fallback = ((c + r) & 1 == 0) ? UIColor(white: 0.42, alpha: 0.96) : UIColor(white: 0.58, alpha: 0.96)
+                            context.setFillColor((sampled ?? fallback).cgColor)
+                            context.fill(cellRect)
+                        }
+                    }
                 }
             }
             
@@ -805,27 +823,133 @@ public final class TiledImageRenderer {
             context.addPath(path.cgPath)
             context.fillPath()
         case .frostedBlur:
-            context.setFillColor(UIColor(white: 0.94, alpha: 0.94).cgColor)
             let path = UIBezierPath(roundedRect: rect, cornerRadius: min(6, rect.height / 5))
             context.addPath(path.cgPath)
-            context.fillPath()
-            context.setStrokeColor(UIColor(white: 0.82, alpha: 0.5).cgColor)
+            context.clip()
+            
+            let blurTile = max(12.0, min(28.0, min(rect.width, rect.height) / 3.0))
+            if context.data != nil {
+                for x in stride(from: rect.minX, to: rect.maxX, by: blurTile) {
+                    for y in stride(from: rect.minY, to: rect.maxY, by: blurTile) {
+                        let cell = CGRect(x: x, y: y, width: min(blurTile, rect.maxX - x), height: min(blurTile, rect.maxY - y))
+                        if let sampled = sampleSoftenedBackingColor(in: context, rect: cell) {
+                            context.setFillColor(sampled.cgColor)
+                            context.fill(cell)
+                        }
+                    }
+                }
+                context.setFillColor(UIColor(white: 0.96, alpha: 0.35).cgColor)
+                context.fill(rect)
+            } else {
+                context.setFillColor(UIColor(white: 0.94, alpha: 0.94).cgColor)
+                context.fill(rect)
+            }
+            context.setStrokeColor(UIColor(white: 0.82, alpha: 0.45).cgColor)
             context.setLineWidth(1)
+            context.addPath(path.cgPath)
             context.strokePath()
         case .pixelatedMosaic:
-            let blockSize: CGFloat = max(10, min(24, rect.height / 3.5))
+            let blockSize: CGFloat = max(12, min(28, min(rect.width, rect.height) / 3.5))
+            let hasBacking = (context.data != nil)
             for x in stride(from: rect.minX, to: rect.maxX, by: blockSize) {
                 for y in stride(from: rect.minY, to: rect.maxY, by: blockSize) {
                     let blockRect = CGRect(x: x, y: y, width: min(blockSize, rect.maxX - x), height: min(blockSize, rect.maxY - y))
-                    let col = Int((x - rect.minX) / blockSize)
-                    let row = Int((y - rect.minY) / blockSize)
-                    let isEven = (col + row) % 2 == 0
-                    context.setFillColor(isEven ? UIColor(white: 0.40, alpha: 0.95).cgColor : UIColor(white: 0.58, alpha: 0.95).cgColor)
+                    if hasBacking, let sampled = sampleBackingColor(in: context, rect: blockRect) {
+                        context.setFillColor(sampled.cgColor)
+                    } else {
+                        let col = Int((x - rect.minX) / blockSize)
+                        let row = Int((y - rect.minY) / blockSize)
+                        let isEven = (col + row) % 2 == 0
+                        context.setFillColor(isEven ? UIColor(white: 0.40, alpha: 0.95).cgColor : UIColor(white: 0.58, alpha: 0.95).cgColor)
+                    }
                     context.fill(blockRect)
                 }
             }
         }
         context.restoreGState()
+    }
+    
+    /// Samples the true pixel color inside `rect` directly from the active CGBitmapContext backing buffer (zero RAM duplication).
+    private static func sampleBackingColor(in context: CGContext, rect: CGRect) -> UIColor? {
+        guard let rawData = context.data,
+              context.bitsPerComponent == 8,
+              context.bitsPerPixel == 32 else {
+            return nil
+        }
+        let width = context.width
+        let height = context.height
+        let bytesPerRow = context.bytesPerRow
+        guard width > 0, height > 0 else { return nil }
+        
+        let centerDev = CGPoint(x: rect.midX, y: rect.midY).applying(context.ctm)
+        let px = max(0, min(width - 1, Int(centerDev.x)))
+        let py = max(0, min(height - 1, height - 1 - Int(centerDev.y)))
+        
+        let byteOrder = CGBitmapInfo(rawValue: context.bitmapInfo.rawValue & CGBitmapInfo.byteOrderMask.rawValue)
+        let alphaInfo = context.alphaInfo
+        let isBGRA = (byteOrder == .byteOrder32Little) && (alphaInfo == .premultipliedFirst || alphaInfo == .first || alphaInfo == .noneSkipFirst)
+        
+        let ptr = rawData.assumingMemoryBound(to: UInt8.self)
+        let offset = py * bytesPerRow + px * 4
+        let r: CGFloat
+        let g: CGFloat
+        let b: CGFloat
+        if isBGRA {
+            b = CGFloat(ptr[offset]) / 255.0
+            g = CGFloat(ptr[offset + 1]) / 255.0
+            r = CGFloat(ptr[offset + 2]) / 255.0
+        } else {
+            r = CGFloat(ptr[offset]) / 255.0
+            g = CGFloat(ptr[offset + 1]) / 255.0
+            b = CGFloat(ptr[offset + 2]) / 255.0
+        }
+        return UIColor(red: r, green: g, blue: b, alpha: 1.0)
+    }
+    
+    /// Computes a softened 5-point neighborhood average directly from CGBitmapContext backing pixels for frosted blur redaction.
+    private static func sampleSoftenedBackingColor(in context: CGContext, rect: CGRect) -> UIColor? {
+        guard let rawData = context.data,
+              context.bitsPerComponent == 8,
+              context.bitsPerPixel == 32 else {
+            return nil
+        }
+        let width = context.width
+        let height = context.height
+        let bytesPerRow = context.bytesPerRow
+        guard width > 0, height > 0 else { return nil }
+        
+        let byteOrder = CGBitmapInfo(rawValue: context.bitmapInfo.rawValue & CGBitmapInfo.byteOrderMask.rawValue)
+        let alphaInfo = context.alphaInfo
+        let isBGRA = (byteOrder == .byteOrder32Little) && (alphaInfo == .premultipliedFirst || alphaInfo == .first || alphaInfo == .noneSkipFirst)
+        let ptr = rawData.assumingMemoryBound(to: UInt8.self)
+        
+        let points = [
+            CGPoint(x: rect.midX, y: rect.midY),
+            CGPoint(x: rect.minX, y: rect.midY),
+            CGPoint(x: rect.maxX, y: rect.midY),
+            CGPoint(x: rect.midX, y: rect.minY),
+            CGPoint(x: rect.midX, y: rect.maxY)
+        ]
+        var sumR: CGFloat = 0
+        var sumG: CGFloat = 0
+        var sumB: CGFloat = 0
+        for p in points {
+            let dev = p.applying(context.ctm)
+            let px = max(0, min(width - 1, Int(dev.x)))
+            let py = max(0, min(height - 1, height - 1 - Int(dev.y)))
+            let off = py * bytesPerRow + px * 4
+            if isBGRA {
+                sumB += CGFloat(ptr[off]) / 255.0
+                sumG += CGFloat(ptr[off + 1]) / 255.0
+                sumR += CGFloat(ptr[off + 2]) / 255.0
+            } else {
+                sumR += CGFloat(ptr[off]) / 255.0
+                sumG += CGFloat(ptr[off + 1]) / 255.0
+                sumB += CGFloat(ptr[off + 2]) / 255.0
+            }
+        }
+        let n = CGFloat(points.count)
+        return UIColor(red: sumR / n, green: sumG / n, blue: sumB / n, alpha: 1.0)
     }
     #endif
 }

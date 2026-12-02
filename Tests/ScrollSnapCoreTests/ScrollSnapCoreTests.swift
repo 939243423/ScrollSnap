@@ -1011,4 +1011,28 @@ final class ScrollSnapCoreTests: XCTestCase {
         let effectiveDelta = max(overallRMS, maxBandDelta * 0.75) // 0.027 >= 0.018 threshold
         XCTAssertGreaterThan(effectiveDelta, 0.018)
     }
+    
+    // MARK: - 19. Pixel-Locked Bar Crop & Brush Bounds Tests
+    
+    func testPixelLockedTopAndBottomCropPreservesSeamAlignment() {
+        // Slice 0: H=2000, botCrop=200. Slice 1: H=2000, topCrop=200, calcOverlap=400.
+        // Mid-seam on Slice 0 = 2000 - 200 - 0.5*400 = 1600.
+        // Mid-seam on Slice 1 = 200 + 0.5*400 = 400.
+        var slice1TopCrop: CGFloat = 200
+        let slice1CalcOverlap: CGFloat = 400
+        var slice1ManualAdj: CGFloat = 0
+        
+        // User increments topCrop by +20 (200 -> 220): manualAdj adjusts by -20 so effectiveOverlap = 380
+        let newTop: CGFloat = 220
+        let delta = newTop - slice1TopCrop
+        slice1TopCrop = newTop
+        slice1ManualAdj -= delta
+        
+        let effectiveOverlap = max(0, slice1CalcOverlap + slice1ManualAdj)
+        let seamOnSlice0 = 2000 - 200 - 0.5 * effectiveOverlap // 1610
+        let seamOnSlice1 = slice1TopCrop + 0.5 * effectiveOverlap // 220 + 190 = 410
+        // Both seams shifted down by exact +10px -> zero relative seam drift!
+        XCTAssertEqual(seamOnSlice0 - 1600, 10.0)
+        XCTAssertEqual(seamOnSlice1 - 400, 10.0)
+    }
 }

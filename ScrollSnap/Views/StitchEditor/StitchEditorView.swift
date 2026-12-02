@@ -54,6 +54,7 @@ public struct StitchEditorView: View {
     @State private var nextStepBadgeNumber: Int = 1
     @State private var currentDrawingItem: AnnotationItem?
     @State private var selectedAnnotationId: UUID? = nil
+    @State private var selectedBrushStrokeId: UUID? = nil
     @State private var textInputPrompt: String = ""
     @State private var isShowingTextAlert: Bool = false
     @State private var pendingTextLocation: CGPoint = .zero
@@ -157,15 +158,16 @@ public struct StitchEditorView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
                 } else if !hasLowConfidenceSeams && showAutoSuccessToast && activeToolMode == nil && session.slices.count > 1 {
                     VStack {
+                        Spacer()
                         HStack(spacing: 8) {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Color.green)
-                            Text("长图拼接完成 · 共 \(session.slices.count - 1) 处接缝对齐良好")
+                            Text("已对齐 \(session.slices.count - 1) 处接缝")
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(.primary)
                             Spacer()
-                            Button("检查接缝") {
+                            Button("调接缝") {
                                 activeToolMode = .seamTuner
                                 showAutoSuccessToast = false
                                 HapticFeedbackManager.shared.triggerSelection()
@@ -192,10 +194,9 @@ public struct StitchEditorView: View {
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
                         .padding(.horizontal, 16)
-                        .padding(.top, 8)
-                        Spacer()
+                        .padding(.bottom, 94)
                     }
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                     .task {
                         try? await Task.sleep(nanoseconds: 3_500_000_000)
                         withAnimation(.easeOut(duration: 0.3)) {
@@ -529,6 +530,7 @@ public struct StitchEditorView: View {
                     .onTapGesture {
                         if canvasInteractionMode == .browse {
                             withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) {
+                                selectedBrushStrokeId = nil
                                 if selectedAnnotationId == item.id {
                                     selectedAnnotationId = nil
                                 } else {
@@ -540,9 +542,28 @@ public struct StitchEditorView: View {
                     }
             }
             
-            // Rendered Privacy Frost & Mosaic Strokes
+            // Rendered Privacy Frost & Mosaic Strokes (tappable in Select mode to delete individually)
             ForEach(brushStrokes) { stroke in
                 renderBrushStroke(stroke: stroke)
+                    .overlay {
+                        if selectedBrushStrokeId == stroke.id {
+                            brushSelectionOverlay(for: stroke)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        if canvasInteractionMode == .browse {
+                            withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) {
+                                selectedAnnotationId = nil
+                                if selectedBrushStrokeId == stroke.id {
+                                    selectedBrushStrokeId = nil
+                                } else {
+                                    selectedBrushStrokeId = stroke.id
+                                }
+                            }
+                            HapticFeedbackManager.shared.triggerSelection()
+                        }
+                    }
             }
             
             // Current In-progress Drawing Shape
@@ -1005,6 +1026,45 @@ public struct StitchEditorView: View {
         }
     }
     
+    private func computeBrushBoundingRect(for stroke: RedactionStroke) -> CGRect {
+        guard !stroke.points.isEmpty else { return CGRect(x: 0, y: 0, width: 24, height: 24) }
+        let xs = stroke.points.map(\.x)
+        let ys = stroke.points.map(\.y)
+        let pad = stroke.lineWidth * 0.5
+        let minX = (xs.min() ?? 0) - pad
+        let maxX = (xs.max() ?? 0) + pad
+        let minY = (ys.min() ?? 0) - pad
+        let maxY = (ys.max() ?? 0) + pad
+        return CGRect(x: minX, y: minY, width: max(20, maxX - minX), height: max(20, maxY - minY))
+    }
+    
+    @ViewBuilder
+    private func brushSelectionOverlay(for stroke: RedactionStroke) -> some View {
+        let rect = computeBrushBoundingRect(for: stroke)
+        ZStack {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+                .frame(width: rect.width + 6, height: rect.height + 6)
+                .position(x: rect.midX, y: rect.midY)
+            
+            Button {
+                withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) {
+                    brushStrokes.removeAll { $0.id == stroke.id }
+                    selectedBrushStrokeId = nil
+                }
+                HapticFeedbackManager.shared.triggerSelection()
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 20))
+                    .foregroundStyle(.white, Color.red)
+                    .background(Circle().fill(Color.white).padding(2))
+                    .shadow(color: .black.opacity(0.25), radius: 3)
+            }
+            .buttonStyle(.plain)
+            .position(x: rect.maxX + 4, y: rect.minY - 4)
+        }
+    }
+    
     private func handleAnnotationDragChanged(value: DragGesture.Value, canvasSize: CGSize) {
         let normStart = CGPoint(x: value.startLocation.x / canvasSize.width, y: value.startLocation.y / canvasSize.height)
         let normCurrent = CGPoint(x: value.location.x / canvasSize.width, y: value.location.y / canvasSize.height)
@@ -1186,7 +1246,11 @@ public struct StitchEditorView: View {
                             },
                             set: { newTop in
                                 guard safeIndex > 0 && safeIndex < session.slices.count else { return }
+                                let delta = newTop - session.slices[safeIndex].topCropInset
                                 session.slices[safeIndex].topCropInset = newTop
+                                if session.slices[safeIndex].calculatedOverlapWithPrevious > 0 {
+                                    session.slices[safeIndex].manualOffsetAdjustment -= delta
+                                }
                             }
                         ),
                         bottomCrop: Binding<CGFloat>(
@@ -1198,7 +1262,11 @@ public struct StitchEditorView: View {
                             set: { newBottom in
                                 let prevIdx = max(0, safeIndex - 1)
                                 guard prevIdx < session.slices.count else { return }
+                                let delta = newBottom - session.slices[prevIdx].bottomCropInset
                                 session.slices[prevIdx].bottomCropInset = newBottom
+                                if safeIndex > 0 && safeIndex < session.slices.count && session.slices[safeIndex].calculatedOverlapWithPrevious > 0 {
+                                    session.slices[safeIndex].manualOffsetAdjustment -= delta
+                                }
                             }
                         ),
                         isGhostingEnabled: $isGhostingAlignmentEnabled,
@@ -1304,10 +1372,12 @@ public struct StitchEditorView: View {
                             if activeToolMode == mode {
                                 activeToolMode = nil
                                 selectedAnnotationId = nil
+                                selectedBrushStrokeId = nil
                             } else {
                                 activeToolMode = mode
                                 canvasInteractionMode = .draw
                                 selectedAnnotationId = nil
+                                selectedBrushStrokeId = nil
                                 if mode == .seamTuner {
                                     let safeIdx = max(1, min(selectedSliceIndex, max(1, session.slices.count - 1)))
                                     if safeIdx < verticalLayouts.count {
@@ -1344,7 +1414,7 @@ public struct StitchEditorView: View {
             .liquidGlassCard(cornerRadius: 24, strokeOpacity: 0.32)
         }
         .padding(.horizontal, 16)
-        .padding(.bottom, 16)
+        .padding(.bottom, 10)
     }
     
     // Sub-panel: Annotation Tools (Clean & Focused on Markup)

@@ -103,7 +103,7 @@ public struct TactileSeamDialView: View {
     }
     
     public var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             // 1. 接缝快速选择条 (当多于 2 张截图时常驻显示)
             if totalSlices > 2 {
                 seamNavigatorStrip
