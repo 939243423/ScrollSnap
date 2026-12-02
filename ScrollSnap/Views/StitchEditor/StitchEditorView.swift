@@ -1272,6 +1272,9 @@ public struct StitchEditorView: View {
                                 scrollController.scrollTo(pointY: seamY, animated: true)
                             }
                         },
+                        onChangePresetMode: { newMode in
+                            changePresetMode(newMode)
+                        },
                         onSnapToOptimal: {
                             if safeIndex > 0 && safeIndex < session.slices.count {
                                 withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
@@ -1303,9 +1306,6 @@ public struct StitchEditorView: View {
                         },
                         onManageSlices: {
                             isShowingSliceManagerSheet = true
-                        },
-                        onChangePresetMode: { newMode in
-                            changePresetMode(newMode)
                         },
                         onApplyCropToAll: { top, bottom in
                             var updated = session
