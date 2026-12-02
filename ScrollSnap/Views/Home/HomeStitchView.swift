@@ -307,8 +307,84 @@ public struct HomeStitchView: View {
         .scrollSnapCard(radius: ScrollSnapTheme.Radius.lg)
     }
     
+    private func contextualHubBannerCard<LeadingVisual: View>(
+        title: String,
+        badge: String,
+        subtitle: String,
+        actionTitle: String,
+        isActionDisabled: Bool = false,
+        onAction: @escaping () -> Void,
+        onDismiss: @escaping () -> Void,
+        @ViewBuilder leadingVisual: () -> LeadingVisual
+    ) -> some View {
+        VStack(spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                leadingVisual()
+                    .frame(width: 44, height: 44)
+                
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(title)
+                            .font(ScrollSnapTheme.FontToken.itemTitle)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                        
+                        ScrollSnapBadge(badge, tint: .accentColor)
+                            .fixedSize()
+                    }
+                    
+                    Text(subtitle)
+                        .font(ScrollSnapTheme.FontToken.captionHint)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                
+                Button {
+                    onDismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                }
+                .buttonStyle(ScrollSnapButtonStyle.circleDismiss)
+            }
+            
+            Button {
+                HapticFeedbackManager.shared.triggerSnap()
+                onAction()
+            } label: {
+                Text(actionTitle)
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(Color.accentColor)
+                    .foregroundStyle(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: ScrollSnapTheme.Radius.sm, style: .continuous))
+            }
+            .buttonStyle(ScrollSnapButtonStyle.bouncy)
+            .disabled(isActionDisabled)
+        }
+        .padding(ScrollSnapTheme.Spacing.md)
+        .scrollSnapCard(radius: ScrollSnapTheme.Radius.lg)
+    }
+    
     private var activeBroadcastAlertBanner: some View {
-        HStack(spacing: 12) {
+        contextualHubBannerCard(
+            title: "滚动录屏完成",
+            badge: "\(activeBroadcastSlices.count) 屏",
+            subtitle: "轻触立即拼接为长图",
+            actionTitle: "一键拼长图",
+            onAction: {
+                stitchActiveBroadcastSlices()
+            },
+            onDismiss: {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                    SharedStore.shared.resetActiveBroadcastSession()
+                    refreshActiveBroadcastSlices()
+                }
+            }
+        ) {
             ZStack {
                 Circle()
                     .fill(Color.accentColor.opacity(0.12))
@@ -317,43 +393,7 @@ public struct HomeStitchView: View {
                     .font(.body)
                     .foregroundStyle(Color.accentColor)
             }
-            
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text("滚动录屏完成")
-                        .font(ScrollSnapTheme.FontToken.itemTitle)
-                    ScrollSnapBadge("\(activeBroadcastSlices.count) 屏", tint: .accentColor)
-                }
-                Text("轻触立即拼接为长图")
-                    .font(ScrollSnapTheme.FontToken.captionHint)
-                    .foregroundStyle(.secondary)
-            }
-            
-            Spacer()
-            
-            Button("一键拼长图") {
-                HapticFeedbackManager.shared.triggerSnap()
-                stitchActiveBroadcastSlices()
-            }
-            .font(.system(.caption, design: .rounded).weight(.bold))
-            .padding(.horizontal, ScrollSnapTheme.Spacing.md)
-            .padding(.vertical, ScrollSnapTheme.Spacing.xs)
-            .background(Color.accentColor)
-            .foregroundStyle(.white)
-            .clipShape(Capsule())
-            
-            Button {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                    SharedStore.shared.resetActiveBroadcastSession()
-                    refreshActiveBroadcastSlices()
-                }
-            } label: {
-                Image(systemName: "xmark")
-            }
-            .buttonStyle(ScrollSnapButtonStyle.circleDismiss)
         }
-        .padding(ScrollSnapTheme.Spacing.md)
-        .scrollSnapCard(radius: ScrollSnapTheme.Radius.lg)
     }
     
     private func checkClipboardForURL() {
@@ -371,7 +411,20 @@ public struct HomeStitchView: View {
     }
     
     private func clipboardURLBanner(_ url: URL) -> some View {
-        HStack(spacing: 12) {
+        contextualHubBannerCard(
+            title: "剪贴板文章链接",
+            badge: "网页",
+            subtitle: url.host ?? url.absoluteString,
+            actionTitle: "整页直出",
+            onAction: {
+                self.isShowingWebCapture = true
+            },
+            onDismiss: {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                    isDismissedClipboardURL = true
+                }
+            }
+        ) {
             ZStack {
                 Circle()
                     .fill(Color.accentColor.opacity(0.12))
@@ -380,52 +433,26 @@ public struct HomeStitchView: View {
                     .font(.body)
                     .foregroundStyle(Color.accentColor)
             }
-            
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text("剪贴板文章链接")
-                        .font(ScrollSnapTheme.FontToken.itemTitle)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                    ScrollSnapBadge("网页", tint: .accentColor)
-                }
-                Text(url.host ?? url.absoluteString)
-                    .font(ScrollSnapTheme.FontToken.captionHint)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            
-            Spacer()
-            
-            Button("整页直出") {
-                HapticFeedbackManager.shared.triggerSnap()
-                self.isShowingWebCapture = true
-            }
-            .font(.system(.caption, design: .rounded).weight(.bold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.85)
-            .padding(.horizontal, ScrollSnapTheme.Spacing.md)
-            .padding(.vertical, ScrollSnapTheme.Spacing.xs)
-            .background(Color.accentColor)
-            .foregroundStyle(.white)
-            .clipShape(Capsule())
-            
-            Button {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                    isDismissedClipboardURL = true
-                }
-            } label: {
-                Image(systemName: "xmark")
-            }
-            .buttonStyle(ScrollSnapButtonStyle.circleDismiss)
         }
-        .padding(ScrollSnapTheme.Spacing.md + 2)
-        .scrollSnapCard(radius: ScrollSnapTheme.Radius.lg)
     }
     
     private func recentScreenRecordingBanner(_ video: PHAsset) -> some View {
         let durationSec = max(1, Int(video.duration))
-        return HStack(spacing: 12) {
+        return contextualHubBannerCard(
+            title: "相册新录屏",
+            badge: "\(durationSec)s",
+            subtitle: "自动提取画面并拼接为长图",
+            actionTitle: "转为长图",
+            isActionDisabled: isProcessingStitch,
+            onAction: {
+                stitchVideoAsset(video, deleteOriginalVideo: false, openInEditor: true)
+            },
+            onDismiss: {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                    isDismissedRecentVideo = true
+                }
+            }
+        ) {
             ZStack(alignment: .bottomTrailing) {
                 AssetThumbnailView(asset: video, size: CGSize(width: 40, height: 40))
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -444,51 +471,27 @@ public struct HomeStitchView: View {
                     )
                     .offset(x: 2, y: 2)
             }
-            .frame(width: 44, height: 44)
-            
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text("相册新录屏")
-                        .font(ScrollSnapTheme.FontToken.itemTitle)
-                    ScrollSnapBadge("\(durationSec)s", tint: .accentColor)
-                }
-                Text("自动提取画面并拼接为长图")
-                    .font(ScrollSnapTheme.FontToken.captionHint)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            
-            Spacer()
-            
-            Button("转为长图") {
-                HapticFeedbackManager.shared.triggerSnap()
-                stitchVideoAsset(video, deleteOriginalVideo: false, openInEditor: true)
-            }
-            .font(.system(.caption, design: .rounded).weight(.bold))
-            .padding(.horizontal, ScrollSnapTheme.Spacing.md)
-            .padding(.vertical, ScrollSnapTheme.Spacing.xs)
-            .background(Color.accentColor)
-            .foregroundStyle(.white)
-            .clipShape(Capsule())
-            .disabled(isProcessingStitch)
-            
-            Button {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                    isDismissedRecentVideo = true
-                }
-            } label: {
-                Image(systemName: "xmark")
-            }
-            .buttonStyle(ScrollSnapButtonStyle.circleDismiss)
         }
-        .padding(ScrollSnapTheme.Spacing.md)
-        .scrollSnapCard(radius: ScrollSnapTheme.Radius.lg)
     }
     
     private var recentDetectedScreenshotsBanner: some View {
         let assets = photoObserver.recentScreenshotAssets
         let count = assets.count
-        return HStack(spacing: 12) {
+        return contextualHubBannerCard(
+            title: "检测到连续截图",
+            badge: "\(count) 张合辑",
+            subtitle: "已自动按时间整理，可一键合并为长图",
+            actionTitle: "一键拼长图",
+            isActionDisabled: isProcessingStitch,
+            onAction: {
+                stitchRecentAssets(photoObserver.recentScreenshotAssets)
+            },
+            onDismiss: {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                    isDismissedRecentScreenshots = true
+                }
+            }
+        ) {
             ZStack {
                 // Card 3 (back): tilted left
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -524,45 +527,7 @@ public struct HomeStitchView: View {
                 )
                 .shadow(color: Color.black.opacity(0.14), radius: 3, y: 1)
             }
-            .frame(width: 44, height: 44)
-            
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text("检测到连续截图")
-                        .font(ScrollSnapTheme.FontToken.itemTitle)
-                    ScrollSnapBadge("\(count) 张合辑", tint: .accentColor)
-                }
-                Text("已自动按时间整理，可一键合并为长图")
-                    .font(ScrollSnapTheme.FontToken.captionHint)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            
-            Spacer()
-            
-            Button("一键拼长图") {
-                HapticFeedbackManager.shared.triggerSnap()
-                stitchRecentAssets(photoObserver.recentScreenshotAssets)
-            }
-            .font(.system(.caption, design: .rounded).weight(.bold))
-            .padding(.horizontal, ScrollSnapTheme.Spacing.md)
-            .padding(.vertical, ScrollSnapTheme.Spacing.xs)
-            .background(Color.accentColor)
-            .foregroundStyle(.white)
-            .clipShape(Capsule())
-            .disabled(isProcessingStitch)
-            
-            Button {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                    isDismissedRecentScreenshots = true
-                }
-            } label: {
-                Image(systemName: "xmark")
-            }
-            .buttonStyle(ScrollSnapButtonStyle.circleDismiss)
         }
-        .padding(ScrollSnapTheme.Spacing.md)
-        .scrollSnapCard(radius: ScrollSnapTheme.Radius.lg)
     }
     
     @ViewBuilder
