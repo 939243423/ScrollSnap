@@ -103,8 +103,8 @@ public struct ProSubscriptionView: View {
                             perkRow(
                                 icon: "arrow.up.and.down",
                                 tint: .accentColor,
-                                title: "接缝微调与放大镜",
-                                detail: "滑动微调接缝位置，配合放大镜精准对齐"
+                                title: "接缝微调与原图对比",
+                                detail: "滑动微调接缝位置，支持重影与前后对比"
                             )
                             perkRow(
                                 icon: "eye.slash",
@@ -199,6 +199,14 @@ public struct ProSubscriptionView: View {
                         dismiss()
                     }
                 }
+            }
+            .alert("购买提示", isPresented: Binding(
+                get: { purchaseErrorMessage != nil },
+                set: { if !$0 { purchaseErrorMessage = nil } }
+            )) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text(purchaseErrorMessage ?? "")
             }
         }
     }

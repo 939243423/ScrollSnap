@@ -360,9 +360,13 @@ public struct SettingsView: View {
     }
     
     private func calculateCacheSize() {
-        let breakdown = AppCacheManager.shared.calculateCacheBreakdown()
-        self.temporaryCacheBytes = breakdown.temporaryCacheBytes
-        self.recentSavesBytes = breakdown.recentSavesBytes
+        Task.detached(priority: .utility) {
+            let breakdown = AppCacheManager.shared.calculateCacheBreakdown()
+            await MainActor.run {
+                self.temporaryCacheBytes = breakdown.temporaryCacheBytes
+                self.recentSavesBytes = breakdown.recentSavesBytes
+            }
+        }
     }
     
     private func clearTemporaryCache() {

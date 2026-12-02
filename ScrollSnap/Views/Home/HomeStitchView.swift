@@ -34,6 +34,7 @@ public struct HomeStitchView: View {
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var activeSessionToEdit: StitchSession?
     @State private var isShowingWebCapture = false
+    @State private var webCaptureInitialURL: URL? = nil
     @State private var isShowingSettings = false
     @State private var isShowingPaywall = false
     @State private var isProcessingStitch = false
@@ -128,7 +129,7 @@ public struct HomeStitchView: View {
                 StitchEditorView(session: session)
             }
             .sheet(isPresented: $isShowingWebCapture) {
-                WebCaptureView { newSession in
+                WebCaptureView(initialURL: webCaptureInitialURL) { newSession in
                     self.activeSessionToEdit = newSession
                 }
             }
@@ -398,11 +399,11 @@ public struct HomeStitchView: View {
     
     private func checkClipboardForURL() {
         #if canImport(UIKit)
+        guard UIPasteboard.general.hasURLs else {
+            self.detectedClipboardURL = nil
+            return
+        }
         if let url = UIPasteboard.general.url {
-            self.detectedClipboardURL = url
-        } else if let string = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  (string.hasPrefix("http://") || string.hasPrefix("https://")),
-                  let url = URL(string: string) {
             self.detectedClipboardURL = url
         } else {
             self.detectedClipboardURL = nil
@@ -417,6 +418,7 @@ public struct HomeStitchView: View {
             subtitle: url.host ?? url.absoluteString,
             actionTitle: "整页直出",
             onAction: {
+                self.webCaptureInitialURL = url
                 self.isShowingWebCapture = true
             },
             onDismiss: {
@@ -593,8 +595,7 @@ public struct HomeStitchView: View {
                         title: "录屏转长图",
                         subtitle: "相册视频自动提取",
                         iconName: "film.stack.fill",
-                        tint: Color.accentColor,
-                        tag: "相册"
+                        tint: Color.accentColor
                     )
                 }
                 .buttonStyle(ScrollSnapButtonStyle.bouncy)
@@ -606,14 +607,14 @@ public struct HomeStitchView: View {
                         return
                     }
                     HapticFeedbackManager.shared.triggerSelection()
+                    self.webCaptureInitialURL = nil
                     isShowingWebCapture = true
                 } label: {
                     actionCard(
                         title: "网页长截图",
                         subtitle: "输入网址整页截取",
                         iconName: "safari.fill",
-                        tint: Color.accentColor,
-                        tag: "网页"
+                        tint: Color.accentColor
                     )
                 }
                 .buttonStyle(ScrollSnapButtonStyle.bouncy)
@@ -630,8 +631,7 @@ public struct HomeStitchView: View {
                         title: "滚动录屏长截",
                         subtitle: "边录屏边滑动拼图",
                         iconName: "record.circle.fill",
-                        tint: Color.accentColor,
-                        tag: "免切"
+                        tint: Color.accentColor
                     )
                 }
                 .buttonStyle(ScrollSnapButtonStyle.bouncy)
@@ -645,8 +645,7 @@ public struct HomeStitchView: View {
                         title: "轻点背面快捷拼",
                         subtitle: "轻敲手机直接拼长图",
                         iconName: "iphone.radiowaves.left.and.right",
-                        tint: Color.accentColor,
-                        tag: "快捷"
+                        tint: Color.accentColor
                     )
                 }
                 .buttonStyle(ScrollSnapButtonStyle.bouncy)
@@ -744,19 +743,25 @@ public struct HomeStitchView: View {
                                     .frame(height: 64)
                                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                     
-                                    if item.pixelWidth > 0 && item.pixelHeight > 0 {
-                                        HStack(spacing: 3) {
-                                            Image(systemName: "arrow.up.and.down")
-                                                .font(.system(size: 8, weight: .bold))
-                                            Text("\(item.pixelWidth) × \(item.pixelHeight)")
-                                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(formatRecentTime(item.modifiedDate))
+                                            .font(.system(size: 9, weight: .medium))
+                                            .foregroundStyle(.white.opacity(0.88))
+                                            .padding(.horizontal, 4)
+                                        if item.pixelWidth > 0 && item.pixelHeight > 0 {
+                                            HStack(spacing: 3) {
+                                                Image(systemName: "arrow.up.and.down")
+                                                    .font(.system(size: 8, weight: .bold))
+                                                Text("\(item.pixelWidth) × \(item.pixelHeight)")
+                                                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                            }
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 3)
+                                            .background(.ultraThinMaterial.opacity(0.85), in: Capsule())
                                         }
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 3)
-                                        .background(.ultraThinMaterial.opacity(0.85), in: Capsule())
-                                        .padding(8)
                                     }
+                                    .padding(8)
                                 }
                                 .frame(height: 210)
                                 .background(Color(uiColor: .secondarySystemGroupedBackground))
@@ -829,7 +834,8 @@ public struct HomeStitchView: View {
                 w = properties[kCGImagePropertyPixelWidth] as? Int ?? 0
                 h = properties[kCGImagePropertyPixelHeight] as? Int ?? 0
             }
-            return CompletedStitchItem(id: url.path, url: url, pixelWidth: w, pixelHeight: h)
+            let modDate = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
+            return CompletedStitchItem(id: url.path, url: url, pixelWidth: w, pixelHeight: h, modifiedDate: modDate)
         }
     }
     
@@ -1344,6 +1350,16 @@ private struct CompletedStitchItem: Identifiable {
     let url: URL
     let pixelWidth: Int
     let pixelHeight: Int
+    let modifiedDate: Date
+}
+
+private func formatRecentTime(_ date: Date) -> String {
+    let diff = Date().timeIntervalSince(date)
+    if diff < 60 { return "刚刚" }
+    if diff < 3600 { return "\(Int(diff / 60)) 分钟前" }
+    let formatter = DateFormatter()
+    formatter.dateFormat = Calendar.current.isDateInToday(date) ? "HH:mm" : "MM-dd HH:mm"
+    return formatter.string(from: date)
 }
 
 private struct RecentStitchThumbnailView: View {

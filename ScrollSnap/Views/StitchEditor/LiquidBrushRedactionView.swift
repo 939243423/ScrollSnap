@@ -69,7 +69,7 @@ public struct LiquidBrushRedactionView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "hand.draw")
-                            Text("移动")
+                            Text("选择")
                         }
                         .font(.system(size: 11, weight: interactionMode == .browse ? .bold : .medium))
                         .padding(.horizontal, 10)

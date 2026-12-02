@@ -28,8 +28,10 @@ public struct TactileSeamDialView: View {
     public var totalSlices: Int = 2
     public var seamConfidence: Double = 1.0
     public var allConfidences: [Double] = []
+    public var presetMode: StitchPresetMode = .smartAuto
     
     public var onSelectSlice: ((Int) -> Void)? = nil
+    public var onChangePresetMode: ((StitchPresetMode) -> Void)? = nil
     public let onSnapToOptimal: () -> Void
     public let onScrubbingChanged: ((Bool) -> Void)?
     public var onReDetectSeam: (() -> Void)? = nil
@@ -51,7 +53,9 @@ public struct TactileSeamDialView: View {
         totalSlices: Int = 2,
         seamConfidence: Double = 1.0,
         allConfidences: [Double] = [],
+        presetMode: StitchPresetMode = .smartAuto,
         onSelectSlice: ((Int) -> Void)? = nil,
+        onChangePresetMode: ((StitchPresetMode) -> Void)? = nil,
         onSnapToOptimal: @escaping () -> Void = {},
         onScrubbingChanged: ((Bool) -> Void)? = nil,
         onReDetectSeam: (() -> Void)? = nil,
@@ -69,7 +73,9 @@ public struct TactileSeamDialView: View {
         self.totalSlices = totalSlices
         self.seamConfidence = seamConfidence
         self.allConfidences = allConfidences
+        self.presetMode = presetMode
         self.onSelectSlice = onSelectSlice
+        self.onChangePresetMode = onChangePresetMode
         self.onSnapToOptimal = onSnapToOptimal
         self.onScrubbingChanged = onScrubbingChanged
         self.onReDetectSeam = onReDetectSeam
@@ -113,7 +119,7 @@ public struct TactileSeamDialView: View {
                 cropFixedBarsControls
             }
         }
-        .padding(12)
+        .padding(10)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
     }
@@ -196,6 +202,34 @@ public struct TactileSeamDialView: View {
             
             Spacer()
             
+            // 拼图模式切换入口
+            if let onMode = onChangePresetMode {
+                Menu {
+                    ForEach(StitchPresetMode.allCases) { mode in
+                        Button {
+                            onMode(mode)
+                        } label: {
+                            if presetMode == mode {
+                                Label(mode.title, systemImage: "checkmark")
+                            } else {
+                                Text(mode.title)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(presetMode.title)
+                            .font(.system(size: 11, weight: .medium))
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 8, weight: .bold))
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.primary.opacity(0.06), in: Capsule())
+                    .foregroundStyle(.primary)
+                }
+            }
+            
             // 截图切片管理入口
             if let onManage = onManageSlices {
                 Button {
@@ -264,27 +298,9 @@ public struct TactileSeamDialView: View {
                             .font(.system(size: 9))
                             .foregroundStyle(.tertiary)
                         Spacer()
-                        Button {
-                            if !isAtOptimal {
-                                onSnapToOptimal()
-                                HapticFeedbackManager.shared.triggerSnap()
-                            }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text(String(format: "%+.0f 像素", offset))
-                                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                                    .foregroundStyle(isAtOptimal ? .secondary : Color.accentColor)
-                                if !isAtOptimal {
-                                    Text("重置")
-                                        .font(.system(size: 9, weight: .bold))
-                                        .padding(.horizontal, 5)
-                                        .padding(.vertical, 1.5)
-                                        .background(Color.accentColor.opacity(0.12), in: Capsule())
-                                        .foregroundStyle(Color.accentColor)
-                                }
-                            }
-                        }
-                        .buttonStyle(.plain)
+                        Text(String(format: "%+.0f 像素", offset))
+                            .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(isAtOptimal ? .secondary : Color.accentColor)
                         Spacer()
                         Text("推开接缝")
                             .font(.system(size: 9))

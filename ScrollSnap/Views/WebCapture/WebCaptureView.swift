@@ -67,21 +67,6 @@ public struct WebCaptureView: View {
                     }
                     .font(.body)
                 }
-                
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        captureFullPage()
-                    } label: {
-                        if isCapturing {
-                            ProgressView()
-                                .controlSize(.small)
-                        } else {
-                            Text("截全页")
-                                .font(.system(.body, design: .rounded).weight(.bold))
-                        }
-                    }
-                    .disabled(isCapturing || isLoading)
-                }
             }
             .onAppear {
                 loadURL(urlString: urlInputText)
@@ -393,9 +378,15 @@ public struct WebCaptureView: View {
     }
     
     private func finishWebCapture(image: UIImage, data: Data) {
-        if let path = SharedStore.shared.writeBroadcastSlice(data: data, index: 0) {
+        let importId = UUID()
+        let sessionId = UUID()
+        defer { SharedStore.shared.cleanupImportDirectory(importId: importId) }
+        
+        if let tempPath = SharedStore.shared.writeImportSlice(data: data, index: 0, importId: importId) {
+            let persistedPaths = SharedStore.shared.persistSessionSlices(fromRelativePaths: [tempPath], sessionId: sessionId)
+            let finalPath = persistedPaths.first ?? tempPath
             let item = StitchItem(
-                relativeFilePath: path,
+                relativeFilePath: finalPath,
                 originalWidth: image.size.width * image.scale,
                 originalHeight: image.size.height * image.scale,
                 calculatedOverlapWithPrevious: 0,
@@ -405,6 +396,7 @@ public struct WebCaptureView: View {
             
             let titleClean = pageTitle.trimmingCharacters(in: .whitespacesAndNewlines)
             let session = StitchSession(
+                id: sessionId,
                 source: .webViewFullPage,
                 presetMode: .webArticle,
                 slices: [item],

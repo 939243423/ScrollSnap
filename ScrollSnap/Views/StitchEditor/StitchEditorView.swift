@@ -59,10 +59,9 @@ public struct StitchEditorView: View {
     @State private var pendingTextLocation: CGPoint = .zero
     @State private var isShowingClearAnnotationsAlert: Bool = false
     
-    // Interactive Loupe (Magnifying Glass) State
-    @State private var isShowingLoupe: Bool = false
-    @State private var loupePosition: CGPoint = .zero
-    @State private var loupeDisplayPosition: CGPoint? = nil
+    // Background Tool Action HUD State (OCR / Auto-Redaction / Seam Recomputation)
+    @State private var isProcessingToolAction: Bool = false
+    @State private var processingToolMessage: String = "正在处理..."
     
     // Canvas & Comparison State
     @StateObject private var scrollController = CanvasScrollController()
@@ -94,7 +93,7 @@ public struct StitchEditorView: View {
     @State private var cachedLayouts: [SliceCanvasLayout] = []
     
     private var hasLowConfidenceSeams: Bool {
-        session.slices.dropFirst().contains { $0.confidence < 0.35 }
+        session.slices.dropFirst().contains { $0.confidence < 0.40 }
     }
     
     public init(session: StitchSession) {
@@ -119,7 +118,7 @@ public struct StitchEditorView: View {
                                 .foregroundStyle(.primary)
                             Spacer()
                             Button("调接缝") {
-                                if let lowIdx = session.slices.dropFirst().firstIndex(where: { $0.confidence < 0.35 }) {
+                                if let lowIdx = session.slices.dropFirst().firstIndex(where: { $0.confidence < 0.40 }) {
                                     selectedSliceIndex = lowIdx
                                 }
                                 activeToolMode = .seamTuner
@@ -204,8 +203,8 @@ public struct StitchEditorView: View {
                         }
                     }
                 }
-                // Floating Quick Scrubber (Docked on Right Edge)
-                if session.presetMode != .horizontalCompare {
+                // Floating Quick Scrubber (Docked on Right Edge, only for long multi-screen stitches)
+                if session.presetMode != .horizontalCompare && session.totalEstimatedHeight > 3200 {
                     VStack {
                         Spacer()
                         HStack {
@@ -254,56 +253,23 @@ public struct StitchEditorView: View {
                 // Bottom Liquid Glass Floating Modular Control Bar
                 bottomLiquidControlBar
                 
-                // Magnifying Loupe Overlay when inspecting fine details
-                if isShowingLoupe {
-                    InteractiveLoupeView(
-                        touchPosition: loupePosition,
-                        displayPosition: loupeDisplayPosition,
-                        onDismiss: {
-                            withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) {
-                                isShowingLoupe = false
-                            }
-                        }
-                    ) {
-                        annotatedCanvasStack
-                    }
-                    .transition(.asymmetric(
-                        insertion: .scale(scale: 0.7).combined(with: .opacity),
-                        removal: .scale(scale: 0.85).combined(with: .opacity)
-                    ))
-                }
-                
+
                 // Copied to Clipboard Notification Toast
                 if isCopiedToClipboardToast {
                     clipboardToastView
                 }
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle(session.presetMode.title + "长截图")
+            .navigationTitle(session.slices.count > 1 ? session.presetMode.title : "编辑长图")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollSnapLoadingHUD(isPresented: isProcessingToolAction, message: processingToolMessage)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button {
+                    Button("取消") {
                         dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(.secondary)
-                            .padding(7)
-                            .background(Color.secondary.opacity(0.12))
-                            .clipShape(Circle())
                     }
+                    .font(.body)
                     .keyboardShortcut(.escape, modifiers: [])
-                    .accessibilityLabel("关闭")
-                }
-                
-                ToolbarItem(placement: .principal) {
-                    if session.slices.count > 1 {
-                        presetModeMenu
-                    } else {
-                        Text("编辑长图")
-                            .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                    }
                 }
                 
                 ToolbarItem(placement: .topBarTrailing) {
@@ -947,7 +913,7 @@ public struct StitchEditorView: View {
                             for c in 0..<cols {
                                 let tileRect = CGRect(x: CGFloat(c) * tileSize, y: CGFloat(r) * tileSize, width: tileSize, height: tileSize)
                                 let isEven = (r + c) % 2 == 0
-                                let gray = isEven ? 0.82 : 0.65
+                                let gray = isEven ? 0.44 : 0.60
                                 context.fill(Path(tileRect), with: .color(Color(white: gray).opacity(0.95)))
                             }
                         }
@@ -1242,6 +1208,7 @@ public struct StitchEditorView: View {
                         totalSlices: session.slices.count,
                         seamConfidence: (safeIndex < session.slices.count) ? session.slices[safeIndex].confidence : 1.0,
                         allConfidences: session.slices.dropFirst().map { $0.confidence },
+                        presetMode: session.presetMode,
                         onSelectSlice: { idx in
                             selectedSliceIndex = idx
                             if idx > 0 && idx < verticalLayouts.count {
@@ -1281,6 +1248,9 @@ public struct StitchEditorView: View {
                         onManageSlices: {
                             isShowingSliceManagerSheet = true
                         },
+                        onChangePresetMode: { newMode in
+                            changePresetMode(newMode)
+                        },
                         onApplyCropToAll: { top, bottom in
                             var updated = session
                             for i in 0..<updated.slices.count {
@@ -1291,12 +1261,15 @@ public struct StitchEditorView: View {
                                     updated.slices[i].bottomCropInset = bottom
                                 }
                             }
+                            self.processingToolMessage = "正在重新对齐接缝..."
+                            self.isProcessingToolAction = true
                             Task.detached(priority: .userInitiated) {
                                 StitchEngine.recomputeSlices(in: &updated)
                                 await MainActor.run {
                                     withAnimation(.easeInOut(duration: 0.25)) {
                                         self.session = updated
                                     }
+                                    self.isProcessingToolAction = false
                                 }
                             }
                         }
@@ -1403,7 +1376,7 @@ public struct StitchEditorView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "hand.draw")
-                            Text("浏览/选择")
+                            Text("选择")
                         }
                         .font(.system(size: 11, weight: canvasInteractionMode == .browse ? .bold : .medium))
                         .padding(.horizontal, 10)
@@ -1674,32 +1647,6 @@ public struct StitchEditorView: View {
     
     // MARK: - Action Handlers
     
-    private var presetModeMenu: some View {
-        Menu {
-            ForEach(StitchPresetMode.allCases) { mode in
-                Button {
-                    changePresetMode(mode)
-                } label: {
-                    if session.presetMode == mode {
-                        Label(mode.title, systemImage: "checkmark")
-                    } else {
-                        Text(mode.title)
-                    }
-                }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text(session.presetMode.title)
-                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                Image(systemName: "chevron.down.circle.fill")
-                    .font(.caption2)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .liquidGlassPill()
-        }
-    }
-    
     private func changePresetMode(_ newMode: StitchPresetMode) {
         guard session.presetMode != newMode else { return }
         session.presetMode = newMode
@@ -1744,12 +1691,15 @@ public struct StitchEditorView: View {
         }
         if newMode != .movieSubtitles && newMode != .horizontalCompare && session.slices.count > 1 {
             var updated = session
+            self.processingToolMessage = "正在切换模式并对齐..."
+            self.isProcessingToolAction = true
             Task.detached(priority: .userInitiated) {
                 StitchEngine.recomputeSlices(in: &updated)
                 await MainActor.run {
                     withAnimation(.easeInOut(duration: 0.25)) {
                         self.session = updated
                     }
+                    self.isProcessingToolAction = false
                 }
             }
         }
@@ -1824,7 +1774,13 @@ public struct StitchEditorView: View {
     
     // AI Vision Auto Sanitization
     private func runVisionAutoSanitization() {
+        guard !isProcessingToolAction else { return }
+        processingToolMessage = "正在识别敏感信息..."
+        isProcessingToolAction = true
         Task {
+            defer {
+                Task { @MainActor in self.isProcessingToolAction = false }
+            }
             let tempOutput = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
             defer { try? FileManager.default.removeItem(at: tempOutput) }
             try? TiledImageRenderer.renderStitchedImageToFile(
@@ -1851,7 +1807,13 @@ public struct StitchEditorView: View {
     
     // Full-Text OCR Extraction
     private func runFullTextOCR() {
+        guard !isProcessingToolAction else { return }
+        processingToolMessage = "正在提取长图文字..."
+        isProcessingToolAction = true
         Task {
+            defer {
+                Task { @MainActor in self.isProcessingToolAction = false }
+            }
             let tempOutput = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
             defer { try? FileManager.default.removeItem(at: tempOutput) }
             try? TiledImageRenderer.renderStitchedImageToFile(
