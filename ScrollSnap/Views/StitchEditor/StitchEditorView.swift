@@ -11,6 +11,14 @@ public enum EditorToolMode: String, CaseIterable, Identifiable {
     case socialSlicer = "切图"
     
     public var id: String { rawValue }
+    public var displayTitle: String {
+        switch self {
+        case .seamTuner: return AppL10n.t("调接缝", "Seams")
+        case .privacyBrush: return AppL10n.t("打码", "Redact")
+        case .annotation: return AppL10n.t("标注", "Markup")
+        case .socialSlicer: return AppL10n.t("切图", "Slice")
+        }
+    }
     public var iconName: String {
         switch self {
         case .seamTuner: return "arrow.up.and.down"
@@ -62,7 +70,7 @@ public struct StitchEditorView: View {
     
     // Background Tool Action HUD State (OCR / Auto-Redaction / Seam Recomputation)
     @State private var isProcessingToolAction: Bool = false
-    @State private var processingToolMessage: String = "正在处理..."
+    @State private var processingToolMessage: String = AppL10n.t("正在处理...", "Processing...")
     
     // Canvas & Comparison State
     @StateObject private var scrollController = CanvasScrollController()
@@ -88,7 +96,7 @@ public struct StitchEditorView: View {
     @State private var isExporting: Bool = false
     @State private var isShowingPaywall: Bool = false
     @State private var isCopiedToClipboardToast: Bool = false
-    @State private var toastMessage: String = "长图已复制到剪贴板"
+    @State private var toastMessage: String = AppL10n.t("长图已复制到剪贴板", "Copied to clipboard")
     @State private var toastDismissTask: Task<Void, Never>? = nil
     @State private var isDismissedConfidenceWarning: Bool = false
     @State private var cachedLayouts: [SliceCanvasLayout] = []
@@ -116,11 +124,11 @@ public struct StitchEditorView: View {
                             Image(systemName: "exclamationmark.circle.fill")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Color.orange)
-                            Text("部分接缝重合度较低，可点击「调接缝」微调")
+                            Text(AppL10n.t("部分接缝重合度较低，可点击「调接缝」微调", "Some seams need a quick check—tap Seams to adjust"))
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(.primary)
                             Spacer()
-                            Button("调接缝") {
+                            Button(AppL10n.t("调接缝", "Seams")) {
                                 if let lowIdx = session.slices.dropFirst().firstIndex(where: { $0.confidence < 0.40 }) {
                                     selectedSliceIndex = lowIdx
                                 }
@@ -165,11 +173,11 @@ public struct StitchEditorView: View {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Color.green)
-                            Text("已对齐 \(session.slices.count - 1) 处接缝")
+                            Text(AppL10n.t("已对齐 \(session.slices.count - 1) 处接缝", "Aligned \(session.slices.count - 1) seams"))
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(.primary)
                             Spacer()
-                            Button("调接缝") {
+                            Button(AppL10n.t("调接缝", "Seams")) {
                                 activeToolMode = .seamTuner
                                 showAutoSuccessToast = false
                                 HapticFeedbackManager.shared.triggerSelection()
@@ -234,7 +242,7 @@ public struct StitchEditorView: View {
                                 HStack(spacing: 4) {
                                     Image(systemName: "arrow.down.right.and.arrow.up.left")
                                         .font(.system(size: 10, weight: .bold))
-                                    Text("恢复原比例")
+                                    Text(AppL10n.t("恢复原比例", "Reset Zoom"))
                                         .font(.system(size: 11, weight: .semibold))
                                 }
                                 .padding(.horizontal, 10)
@@ -263,12 +271,12 @@ public struct StitchEditorView: View {
                 }
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle(session.slices.count > 1 ? "长截图" : "编辑")
+            .navigationTitle(session.slices.count > 1 ? AppL10n.t("长截图", "Stitch") : AppL10n.t("编辑", "Edit"))
             .navigationBarTitleDisplayMode(.inline)
             .scrollSnapLoadingHUD(isPresented: isProcessingToolAction, message: processingToolMessage)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("取消") {
+                    Button(AppL10n.t("取消", "Cancel")) {
                         if hasUnexportedModifications {
                             isShowingDiscardConfirm = true
                         } else {
@@ -291,7 +299,7 @@ public struct StitchEditorView: View {
                                 Image(systemName: "arrow.down")
                                     .font(.system(size: 13, weight: .bold))
                             }
-                            Text("保存")
+                            Text(AppL10n.t("保存", "Save"))
                                 .font(.system(size: 14, weight: .semibold))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
@@ -302,39 +310,39 @@ public struct StitchEditorView: View {
                     .tint(Color.accentColor)
                     .controlSize(.small)
                     .keyboardShortcut("s", modifiers: .command)
-                    .accessibilityLabel("保存长截图到相册")
+                    .accessibilityLabel(AppL10n.t("保存长截图到相册", "Save to Photos"))
                     .disabled(isExporting)
                 }
                 
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Section("常用操作") {
+                        Section(AppL10n.t("常用操作", "Actions")) {
                             Button {
                                 copyDirectlyToClipboard()
                             } label: {
-                                Label("复制长截图", systemImage: "doc.on.doc")
+                                Label(AppL10n.t("复制长截图", "Copy Image"), systemImage: "doc.on.doc")
                             }
                             Button {
                                 copyDirectlyToClipboard(isWeChatSharing: true)
                             } label: {
-                                Label("复制长图发微信", systemImage: "paperplane")
+                                Label(AppL10n.t("复制长图发微信", "Copy for Messaging"), systemImage: "paperplane")
                             }
                             Button {
                                 prepareAndOpenComparisonSheet()
                             } label: {
-                                Label("对比原图", systemImage: "rectangle.split.2x1")
+                                Label(AppL10n.t("对比原图", "Before & After"), systemImage: "rectangle.split.2x1")
                             }
                         }
                         if !session.sourceAssetIdentifiers.isEmpty {
-                            Section("清理") {
+                            Section(AppL10n.t("清理", "Cleanup")) {
                                 Button {
                                     saveDirectlyToAlbum(deleteOriginals: true)
                                 } label: {
-                                    Label("存长图并删除原截图", systemImage: "trash.slash")
+                                    Label(AppL10n.t("存长图并删除原截图", "Save & Delete Originals"), systemImage: "trash.slash")
                                 }
                             }
                         }
-                        Section("更多导出格式") {
+                        Section(AppL10n.t("更多导出格式", "Export Format")) {
                             ForEach(ExportFormat.allCases) { format in
                                 let requiresPro = (format != .jpeg) && !storeKit.currentTier.allowsPDFAndLosslessExport
                                 Button {
@@ -346,7 +354,7 @@ public struct StitchEditorView: View {
                                     }
                                 } label: {
                                     Label(
-                                        requiresPro ? "\(format.rawValue) (会员)" : format.rawValue,
+                                        requiresPro ? AppL10n.t("\(format.displayTitle) (会员)", "\(format.displayTitle) (Pro)") : format.displayTitle,
                                         systemImage: format == .pdf ? "doc.richtext" : "photo"
                                     )
                                 }
@@ -355,16 +363,16 @@ public struct StitchEditorView: View {
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
-                    .accessibilityLabel("更多操作与导出格式")
+                    .accessibilityLabel(AppL10n.t("更多操作与导出格式", "More Options"))
                 }
             }
-            .confirmationDialog("当前有未保存的编辑", isPresented: $isShowingDiscardConfirm, titleVisibility: .visible) {
-                Button("放弃并退出", role: .destructive) {
+            .confirmationDialog(AppL10n.t("当前有未保存的编辑", "Discard Unsaved Edits?"), isPresented: $isShowingDiscardConfirm, titleVisibility: .visible) {
+                Button(AppL10n.t("放弃并退出", "Discard Changes"), role: .destructive) {
                     dismiss()
                 }
-                Button("继续编辑", role: .cancel) {}
+                Button(AppL10n.t("继续编辑", "Keep Editing"), role: .cancel) {}
             } message: {
-                Text("退出后当前的打码、标注与接缝调整将不会保留。")
+                Text(AppL10n.t("退出后当前的打码、标注与接缝调整将不会保留。", "Your current redactions, markups, and seam adjustments will be lost."))
             }
             .sheet(isPresented: $isShowingComparisonSheet) {
                 BeforeAfterComparisonView(
@@ -392,17 +400,17 @@ public struct StitchEditorView: View {
             .sheet(isPresented: $isShowingSliceManagerSheet) {
                 SliceManagerSheet(session: $session)
             }
-            .alert("添加文字说明", isPresented: $isShowingTextAlert) {
-                TextField("输入批注文字", text: $textInputPrompt)
-                Button("确定") {
+            .alert(AppL10n.t("添加文字说明", "Add Text Note"), isPresented: $isShowingTextAlert) {
+                TextField(AppL10n.t("输入批注文字", "Enter text..."), text: $textInputPrompt)
+                Button(AppL10n.t("确定", "Add")) {
                     addTextAnnotation()
                 }
-                Button("取消", role: .cancel) {}
+                Button(AppL10n.t("取消", "Cancel"), role: .cancel) {}
             }
-            .alert("已保存到相册", isPresented: $isShowingSlicesSavedAlert) {
-                Button("好", role: .cancel) {}
+            .alert(AppL10n.t("已保存到相册", "Saved to Photos"), isPresented: $isShowingSlicesSavedAlert) {
+                Button(AppL10n.t("好", "OK"), role: .cancel) {}
             } message: {
-                Text("已将长图拆解为 \(generatedSlices.count) 张切片，可前往微信或小红书发布。")
+                Text(AppL10n.t("已将长图拆解为 \(generatedSlices.count) 张切片，可前往微信或小红书发布。", "Saved \(generatedSlices.count) grid tiles to Photos, ready to post."))
             }
             .background {
                 Button("") {
@@ -687,7 +695,7 @@ public struct StitchEditorView: View {
             HStack(spacing: 4) {
                 Image(systemName: "arrow.up.and.down")
                     .font(.system(size: 10, weight: .bold))
-                Text("第 \(seamIndex) 处接缝")
+                Text(AppL10n.t("第 \(seamIndex) 处接缝", "Seam \(seamIndex)"))
                     .font(.caption2.bold())
                 if abs(slice.manualOffsetAdjustment) > 0.5 {
                     Text("\(slice.manualOffsetAdjustment > 0 ? "+" : "")\(Int(slice.manualOffsetAdjustment))px")
@@ -810,7 +818,7 @@ public struct StitchEditorView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "square.2.layers.3d.fill")
                             .font(.system(size: 9))
-                        Text("重影对齐：微调至文字重合无重影")
+                        Text(AppL10n.t("重影对齐：微调至文字重合无重影", "Ghost View: Align until text is sharp"))
                             .font(.system(size: 9, weight: .bold))
                     }
                     .padding(.horizontal, 8)
@@ -1329,7 +1337,7 @@ public struct StitchEditorView: View {
                                     updated.slices[i].bottomCropInset = bottom
                                 }
                             }
-                            self.processingToolMessage = "正在重新对齐接缝..."
+                            self.processingToolMessage = AppL10n.t("正在重新对齐接缝...", "Re-aligning seams...")
                             self.isProcessingToolAction = true
                             Task.detached(priority: .userInitiated) {
                                 StitchEngine.recomputeSlices(in: &updated)
@@ -1391,7 +1399,7 @@ public struct StitchEditorView: View {
                         VStack(spacing: 4) {
                             Image(systemName: mode.iconName)
                                 .font(.system(size: 16, weight: activeToolMode == mode ? .bold : .medium))
-                            Text(mode.rawValue)
+                            Text(mode.displayTitle)
                                 .font(.system(size: 11, weight: activeToolMode == mode ? .bold : .regular))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.85)
@@ -1429,7 +1437,7 @@ public struct StitchEditorView: View {
                     } label: {
                         HStack(spacing: 3) {
                             Image(systemName: "pencil.tip.crop.circle")
-                            Text("绘制")
+                            Text(AppL10n.t("绘制", "Draw"))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
                         }
@@ -1448,7 +1456,7 @@ public struct StitchEditorView: View {
                     } label: {
                         HStack(spacing: 3) {
                             Image(systemName: "hand.draw")
-                            Text("选择")
+                            Text(AppL10n.t("选择", "Select"))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
                         }
@@ -1473,7 +1481,7 @@ public struct StitchEditorView: View {
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "doc.text.viewfinder")
-                        Text("提取文字")
+                        Text(AppL10n.t("提取文字", "Extract Text"))
                             .font(.system(size: 11, weight: .semibold))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
@@ -1506,8 +1514,8 @@ public struct StitchEditorView: View {
                 }
                 .disabled(nonMosaicAnnotationsCount == 0)
                 .buttonStyle(ScrollSnapButtonStyle.bouncy)
-                .alert("清除所有标注？", isPresented: $isShowingClearAnnotationsAlert) {
-                    Button("清除", role: .destructive) {
+                .alert(AppL10n.t("清除所有标注？", "Clear All Markup?"), isPresented: $isShowingClearAnnotationsAlert) {
+                    Button(AppL10n.t("清除", "Clear"), role: .destructive) {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                             annotations.removeAll { $0.kind != .mosaic }
                             selectedAnnotationId = nil
@@ -1515,9 +1523,9 @@ public struct StitchEditorView: View {
                         }
                         HapticFeedbackManager.shared.triggerWarning()
                     }
-                    Button("取消", role: .cancel) {}
+                    Button(AppL10n.t("取消", "Cancel"), role: .cancel) {}
                 } message: {
-                    Text("此操作将移除当前长图中的所有方框、箭头、文字与画笔标注。")
+                    Text(AppL10n.t("此操作将移除当前长图中的所有方框、箭头、文字与画笔标注。", "This removes all shapes, arrows, text notes, and brush strokes."))
                 }
             }
             .padding(.horizontal, 4)
@@ -1526,11 +1534,11 @@ public struct StitchEditorView: View {
             
             // Row 2: 5 Tools (Brush/Highlighter, Rectangle, Arrow, Text, Step Badge)
             HStack(spacing: 5) {
-                annotationToolButton(kind: .highlighter, title: "画笔", icon: "pencil.tip")
-                annotationToolButton(kind: .rectangle, title: "方框", icon: "rectangle")
-                annotationToolButton(kind: .arrow, title: "箭头", icon: "arrow.up.right")
-                annotationToolButton(kind: .textNote, title: "文字", icon: "textformat")
-                annotationToolButton(kind: .stepBadge, title: "序号", icon: "1.circle.fill")
+                annotationToolButton(kind: .highlighter, title: AppL10n.t("画笔", "Pen"), icon: "pencil.tip")
+                annotationToolButton(kind: .rectangle, title: AppL10n.t("方框", "Box"), icon: "rectangle")
+                annotationToolButton(kind: .arrow, title: AppL10n.t("箭头", "Arrow"), icon: "arrow.up.right")
+                annotationToolButton(kind: .textNote, title: AppL10n.t("文字", "Text"), icon: "textformat")
+                annotationToolButton(kind: .stepBadge, title: AppL10n.t("序号", "Step"), icon: "1.circle.fill")
             }
             .padding(.horizontal, 4)
             
@@ -1538,14 +1546,14 @@ public struct StitchEditorView: View {
             
             // Row 3: Stroke Width & Color Selector
             HStack(spacing: 6) {
-                Text("粗细")
+                Text(AppL10n.t("粗细", "Size"))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                 
                 HStack(spacing: 3) {
-                    ForEach([(2.0, "细"), (4.0, "中"), (7.0, "粗")], id: \.0) { width, title in
+                    ForEach([(2.0, AppL10n.t("细", "S")), (4.0, AppL10n.t("中", "M")), (7.0, AppL10n.t("粗", "L"))], id: \.0) { width, title in
                         Button {
                             annotationLineWidth = width
                             HapticFeedbackManager.shared.triggerSelection()
@@ -1676,7 +1684,7 @@ public struct StitchEditorView: View {
                         } else {
                             Image(systemName: "square.grid.3x3.fill")
                         }
-                        Text("切为 \(selectedSlicePreset.rawValue) 张图")
+                        Text(AppL10n.t("切为 \(selectedSlicePreset.rawValue) 张图", "Split into \(selectedSlicePreset.rawValue) Tiles"))
                             .font(.caption.bold())
                     }
                     .foregroundStyle(.white)
@@ -1707,7 +1715,7 @@ public struct StitchEditorView: View {
                     UIApplication.shared.open(wechatURL)
                 } label: {
                     HStack(spacing: 3) {
-                        Text("打开微信")
+                        Text(AppL10n.t("打开微信", "Open WeChat"))
                         Image(systemName: "arrow.up.right")
                     }
                     .font(.system(size: 11, weight: .bold))
@@ -1774,7 +1782,7 @@ public struct StitchEditorView: View {
         }
         if newMode != .movieSubtitles && newMode != .horizontalCompare && session.slices.count > 1 {
             var updated = session
-            self.processingToolMessage = "正在切换模式并对齐..."
+            self.processingToolMessage = AppL10n.t("正在切换模式并对齐...", "Switching mode...")
             self.isProcessingToolAction = true
             Task.detached(priority: .userInitiated) {
                 StitchEngine.recomputeSlices(in: &updated)
@@ -1858,7 +1866,7 @@ public struct StitchEditorView: View {
     // AI Vision Auto Sanitization
     private func runVisionAutoSanitization() {
         guard !isProcessingToolAction else { return }
-        processingToolMessage = "正在识别敏感信息..."
+        processingToolMessage = AppL10n.t("正在识别敏感信息...", "Detecting sensitive info...")
         isProcessingToolAction = true
         Task {
             defer {
@@ -1876,10 +1884,10 @@ public struct StitchEditorView: View {
                 let autoMosaics = await privacySanitizer.detectSensitiveRegions(in: image)
                 await MainActor.run {
                     if autoMosaics.isEmpty {
-                        self.toastMessage = "未检测到头像或号码等信息"
+                        self.toastMessage = AppL10n.t("未检测到头像或号码等信息", "No avatars or phone numbers detected")
                     } else {
                         self.annotations.append(contentsOf: autoMosaics)
-                        self.toastMessage = "已遮挡 \(autoMosaics.count) 处敏感信息"
+                        self.toastMessage = AppL10n.t("已遮挡 \(autoMosaics.count) 处敏感信息", "Redacted \(autoMosaics.count) sensitive regions")
                     }
                     HapticFeedbackManager.shared.triggerSnap()
                     showToast()
@@ -1891,7 +1899,7 @@ public struct StitchEditorView: View {
     // Full-Text OCR Extraction
     private func runFullTextOCR() {
         guard !isProcessingToolAction else { return }
-        processingToolMessage = "正在提取长图文字..."
+        processingToolMessage = AppL10n.t("正在提取长图文字...", "Extracting text...")
         isProcessingToolAction = true
         Task {
             defer {
@@ -1969,7 +1977,7 @@ public struct StitchEditorView: View {
             } catch {
                 await MainActor.run {
                     self.isSlicing = false
-                    self.toastMessage = "保存失败，请检查相册权限或存储空间"
+                    self.toastMessage = AppL10n.t("保存失败，请检查相册权限或存储空间", "Save failed. Check Photos access and storage.")
                     showToast()
                 }
             }
@@ -2008,21 +2016,21 @@ public struct StitchEditorView: View {
                         SoundEffectManager.shared.playMagneticSnap()
                         StoreReviewManager.shared.recordSuccessfulExport()
                         self.toastMessage = isWeChatSharing
-                            ? "长截图已复制，去微信长按粘贴即可发送"
-                            : "已复制长截图到剪贴板，可直接粘贴"
+                            ? AppL10n.t("长截图已复制，去微信长按粘贴即可发送", "Copied! Paste directly in your chat.")
+                            : AppL10n.t("已复制长截图到剪贴板，可直接粘贴", "Copied to clipboard")
                         showToast()
                     }
                 } else {
                     await MainActor.run {
                         self.isExporting = false
-                        self.toastMessage = "长截图生成失败，请重试"
+                        self.toastMessage = AppL10n.t("长截图生成失败，请重试", "Export failed. Please try again.")
                         showToast()
                     }
                 }
             } catch {
                 await MainActor.run {
                     self.isExporting = false
-                    self.toastMessage = "长截图生成失败，请重试"
+                    self.toastMessage = AppL10n.t("长截图生成失败，请重试", "Export failed. Please try again.")
                     showToast()
                 }
             }
@@ -2140,13 +2148,15 @@ public struct StitchEditorView: View {
                     HapticFeedbackManager.shared.triggerSnap()
                     SoundEffectManager.shared.playShutter()
                     StoreReviewManager.shared.recordSuccessfulExport()
-                    self.toastMessage = deleteOriginals ? "已保存长图，并已删除 \(session.sourceAssetIdentifiers.count) 张原截图" : "已保存长图至相册"
+                    self.toastMessage = deleteOriginals
+                        ? AppL10n.t("已保存长图，并已删除 \(session.sourceAssetIdentifiers.count) 张原截图", "Saved and deleted \(session.sourceAssetIdentifiers.count) originals")
+                        : AppL10n.t("已保存长图至相册", "Saved to Photos")
                     showToast()
                 }
             } catch {
                 await MainActor.run {
                     self.isExporting = false
-                    self.toastMessage = "保存失败，请检查相册权限或存储空间"
+                    self.toastMessage = AppL10n.t("保存失败，请检查相册权限或存储空间", "Save failed. Check Photos access and storage.")
                     showToast()
                 }
             }
@@ -2199,7 +2209,7 @@ public struct StitchEditorView: View {
             } catch {
                 await MainActor.run {
                     self.isExporting = false
-                    self.toastMessage = "保存失败，请检查相册权限或存储空间"
+                    self.toastMessage = AppL10n.t("保存失败，请检查相册权限或存储空间", "Save failed. Check Photos access and storage.")
                     showToast()
                 }
             }
@@ -2236,17 +2246,17 @@ public struct TextExtractorSheet: View {
                     HapticFeedbackManager.shared.triggerSnap()
                     dismiss()
                 } label: {
-                    Label("复制全部文字", systemImage: "doc.on.doc.fill")
+                    Label(AppL10n.t("复制全部文字", "Copy All Text"), systemImage: "doc.on.doc.fill")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(ScrollSnapButtonStyle.heroPrimary(gradient: ScrollSnapTheme.Colors.primaryGradient))
             }
             .padding()
-            .navigationTitle("识别文字")
+            .navigationTitle(AppL10n.t("识别文字", "Recognized Text"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button(AppL10n.t("完成", "Done")) { dismiss() }
                 }
             }
         }

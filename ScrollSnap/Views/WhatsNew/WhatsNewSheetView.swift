@@ -23,7 +23,7 @@ public struct WhatsNewSheetView: View {
                             .shadow(color: .black.opacity(0.12), radius: 12, y: 6)
                         
                         VStack(spacing: 4) {
-                            Text("新功能介绍")
+                            Text(AppL10n.t("新功能介绍", "What's New"))
                                 .font(.system(.title2, design: .rounded).weight(.bold))
                                 .foregroundStyle(.primary)
                             
@@ -76,7 +76,7 @@ public struct WhatsNewSheetView: View {
                     whatsNewManager.markCurrentVersionAsSeen()
                     dismiss()
                 } label: {
-                    Text("继续使用")
+                    Text(AppL10n.t("继续使用", "Continue"))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(ScrollSnapButtonStyle.heroPrimary(gradient: ScrollSnapTheme.Colors.primaryGradient))
@@ -84,7 +84,7 @@ public struct WhatsNewSheetView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "lock.shield")
                         .font(.caption2)
-                    Text("本地离线处理 · 不上传数据")
+                    Text(AppL10n.t("本地离线处理 · 不上传数据", "Processed locally · Never uploaded"))
                         .font(.caption2)
                 }
                 .foregroundStyle(.tertiary)

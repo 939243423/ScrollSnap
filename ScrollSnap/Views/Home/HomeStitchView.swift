@@ -54,7 +54,7 @@ public struct HomeStitchView: View {
     @State private var isDismissedRecentScreenshots = false
     @State private var isDismissedRecentVideo = false
     @State private var isDismissedClipboardURL = false
-    @State private var processingStatusMessage = "正在拼接长图..."
+    @State private var processingStatusMessage = AppL10n.t("正在拼接长图...", "Stitching...")
     @State private var processingProgress: Double? = nil
     @State private var completedStitchFiles: [CompletedStitchItem] = []
     @State private var isShowingClearHistoryAlert: Bool = false
@@ -83,7 +83,7 @@ public struct HomeStitchView: View {
                 .padding(.vertical, 12)
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("长截图")
+            .navigationTitle(AppL10n.t("长截图", "ScrollSnap"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -104,7 +104,7 @@ public struct HomeStitchView: View {
                                 Image(systemName: "checkmark.seal.fill")
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundStyle(Color.accentColor)
-                                Text(storeKit.currentTier == .lifetimePro ? "永久会员" : "年度会员")
+                                Text(storeKit.currentTier == .lifetimePro ? AppL10n.t("永久会员", "Lifetime Pro") : AppL10n.t("年度会员", "Annual Pro"))
                                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                                     .foregroundStyle(.primary)
                             }
@@ -115,7 +115,7 @@ public struct HomeStitchView: View {
                                 Image(systemName: "clock.arrow.circlepath")
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(Color.accentColor)
-                                Text("免费版 \(quotaManager.remainingDailyFreeStitches)/\(QuotaManager.defaultDailyLimit)")
+                                Text(AppL10n.t("免费版 \(quotaManager.remainingDailyFreeStitches)/\(QuotaManager.defaultDailyLimit)", "Free \(quotaManager.remainingDailyFreeStitches)/\(QuotaManager.defaultDailyLimit)"))
                                     .font(.system(size: 12, weight: .medium, design: .rounded))
                                     .foregroundStyle(.primary)
                             }
@@ -154,13 +154,13 @@ public struct HomeStitchView: View {
             .sheet(isPresented: $isShowingWhatsNew) {
                 WhatsNewSheetView()
             }
-            .alert("清空最近保存历史", isPresented: $isShowingClearHistoryAlert) {
-                Button("清空", role: .destructive) {
+            .alert(AppL10n.t("清空最近保存历史", "Clear Recent History"), isPresented: $isShowingClearHistoryAlert) {
+                Button(AppL10n.t("清空", "Clear"), role: .destructive) {
                     clearCompletedHistory()
                 }
-                Button("取消", role: .cancel) {}
+                Button(AppL10n.t("取消", "Cancel"), role: .cancel) {}
             } message: {
-                Text("清空后将从首页移除最近保存的长图快捷预览，不会影响系统相册中已保存的照片。")
+                Text(AppL10n.t("清空后将从首页移除最近保存的长图快捷预览，不会影响系统相册中已保存的照片。", "This removes history previews from Home without deleting photos from your library."))
             }
             .onAppear {
                 quotaManager.refreshQuota()
@@ -212,11 +212,11 @@ public struct HomeStitchView: View {
                 Button {
                     UIPasteboard.general.image = img
                     HapticFeedbackManager.shared.triggerSnap()
-                    self.toastMessage = "长截图已复制到剪贴板！"
+                    self.toastMessage = AppL10n.t("长截图已复制到剪贴板！", "Copied to clipboard")
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "doc.on.doc.fill")
-                        Text("复制长图")
+                        Text(AppL10n.t("复制长图", "Copy"))
                     }
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .padding(.horizontal, 12)
@@ -261,10 +261,10 @@ public struct HomeStitchView: View {
     private var headerBar: some View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
-                Text("长截图")
+                Text(AppL10n.t("长截图", "Long Screenshot"))
                     .font(.system(.title2, design: .rounded).weight(.bold))
                     .foregroundStyle(.primary)
-                Text("自动拼接长截图 · 支持轻点背面与快捷指令")
+                Text(AppL10n.t("自动拼接长截图 · 支持轻点背面与快捷指令", "Auto-stitch long screenshots · Supports Back Tap & Shortcuts"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -286,11 +286,11 @@ public struct HomeStitchView: View {
             }
             
             VStack(alignment: .leading, spacing: 2) {
-                Text("需要相册访问权限")
+                Text(AppL10n.t("需要相册访问权限", "Photos Access Required"))
                     .font(ScrollSnapTheme.FontToken.itemTitle)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                Text("请在系统设置允许访问相册，以读取截图与保存长图")
+                Text(AppL10n.t("请在系统设置允许访问相册，以读取截图与保存长图", "Allow Photos access in Settings to read screenshots and save long images"))
                     .font(ScrollSnapTheme.FontToken.captionHint)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -298,7 +298,7 @@ public struct HomeStitchView: View {
             
             Spacer()
             
-            Button("去开启") {
+            Button(AppL10n.t("去开启", "Settings")) {
                 #if canImport(UIKit)
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     UIApplication.shared.open(url)
@@ -380,10 +380,10 @@ public struct HomeStitchView: View {
     
     private var activeBroadcastAlertBanner: some View {
         contextualHubBannerCard(
-            title: "滚动录屏完成",
-            badge: "\(activeBroadcastSlices.count) 屏",
-            subtitle: "轻触立即拼接为长图",
-            actionTitle: "一键拼长图",
+            title: AppL10n.t("滚动录屏完成", "Recording Ready"),
+            badge: AppL10n.t("\(activeBroadcastSlices.count) 屏", "\(activeBroadcastSlices.count) frames"),
+            subtitle: AppL10n.t("轻触立即拼接为长图", "Tap to stitch into a long screenshot"),
+            actionTitle: AppL10n.t("一键拼长图", "Stitch"),
             onAction: {
                 stitchActiveBroadcastSlices()
             },
@@ -421,10 +421,10 @@ public struct HomeStitchView: View {
     
     private func clipboardURLBanner(_ url: URL) -> some View {
         contextualHubBannerCard(
-            title: "剪贴板文章链接",
-            badge: "网页",
+            title: AppL10n.t("剪贴板文章链接", "Copied Link"),
+            badge: AppL10n.t("网页", "Web"),
             subtitle: url.host ?? url.absoluteString,
-            actionTitle: "整页直出",
+            actionTitle: AppL10n.t("整页直出", "Capture"),
             onAction: {
                 guard quotaManager.canStitch() else {
                     isShowingPaywall = true
@@ -453,10 +453,10 @@ public struct HomeStitchView: View {
     private func recentScreenRecordingBanner(_ video: PHAsset) -> some View {
         let durationSec = max(1, Int(video.duration))
         return contextualHubBannerCard(
-            title: "相册新录屏",
+            title: AppL10n.t("相册新录屏", "New Recording"),
             badge: "\(durationSec)s",
-            subtitle: "自动提取画面并拼接为长图",
-            actionTitle: "转为长图",
+            subtitle: AppL10n.t("自动提取画面并拼接为长图", "Auto-extract frames & stitch"),
+            actionTitle: AppL10n.t("转为长图", "Convert"),
             isActionDisabled: isProcessingStitch,
             onAction: {
                 stitchVideoAsset(video, deleteOriginalVideo: false, openInEditor: true)
@@ -492,10 +492,10 @@ public struct HomeStitchView: View {
         let assets = photoObserver.recentScreenshotAssets
         let count = assets.count
         return contextualHubBannerCard(
-            title: "检测到连续截图",
-            badge: "\(count) 张合辑",
-            subtitle: "已自动按时间整理，可一键合并为长图",
-            actionTitle: "一键拼长图",
+            title: AppL10n.t("检测到连续截图", "Recent Screenshots"),
+            badge: AppL10n.t("\(count) 张合辑", "\(count) photos"),
+            subtitle: AppL10n.t("已自动按时间整理，可一键合并为长图", "Sorted chronologically and ready to stitch"),
+            actionTitle: AppL10n.t("一键拼长图", "Stitch"),
             isActionDisabled: isProcessingStitch,
             onAction: {
                 stitchRecentAssets(photoObserver.recentScreenshotAssets)
@@ -571,10 +571,10 @@ public struct HomeStitchView: View {
             )
             
             VStack(alignment: .leading, spacing: 4) {
-                Text("选择截图拼接")
+                Text(AppL10n.t("选择截图拼接", "Stitch Screenshots"))
                     .font(.system(size: 17, weight: .bold, design: .rounded))
                     .foregroundStyle(.primary)
-                Text("从相册选择连续截图自动拼接")
+                Text(AppL10n.t("从相册选择连续截图自动拼接", "Pick screenshots from Photos to stitch automatically"))
                     .font(ScrollSnapTheme.FontToken.captionHint)
                     .foregroundStyle(.secondary)
             }
@@ -593,8 +593,8 @@ public struct HomeStitchView: View {
     
     private var videoPickerCardContent: some View {
         actionCard(
-            title: "录屏转长图",
-            subtitle: "相册视频自动提取",
+            title: AppL10n.t("录屏转长图", "Video to Stitch"),
+            subtitle: AppL10n.t("相册视频自动提取", "Extract frames from video"),
             iconName: "film.stack.fill",
             tint: Color.accentColor
         )
@@ -659,8 +659,8 @@ public struct HomeStitchView: View {
                     isShowingWebCapture = true
                 } label: {
                     actionCard(
-                        title: "网页长截图",
-                        subtitle: "输入网址整页截取",
+                        title: AppL10n.t("网页长截图", "Web Capture"),
+                        subtitle: AppL10n.t("输入网址整页截取", "Full webpage screenshot"),
                         iconName: "safari.fill",
                         tint: Color.accentColor
                     )
@@ -676,8 +676,8 @@ public struct HomeStitchView: View {
                     isShowingBroadcastGuide = true
                 } label: {
                     actionCard(
-                        title: "滚动录屏长截",
-                        subtitle: "边录屏边滑动拼图",
+                        title: AppL10n.t("滚动录屏长截", "Live Scroll Record"),
+                        subtitle: AppL10n.t("边录屏边滑动拼图", "Record while scrolling"),
                         iconName: "record.circle.fill",
                         tint: Color.accentColor
                     )
@@ -690,8 +690,8 @@ public struct HomeStitchView: View {
                     isShowingActionShortcutGuide = true
                 } label: {
                     actionCard(
-                        title: "轻点背面快捷拼",
-                        subtitle: "轻敲手机直接拼长图",
+                        title: AppL10n.t("轻点背面快捷拼", "Back Tap Shortcut"),
+                        subtitle: AppL10n.t("轻敲手机直接拼长图", "Tap back to quick stitch"),
                         iconName: "iphone.radiowaves.left.and.right",
                         tint: Color.accentColor
                     )
@@ -744,14 +744,14 @@ public struct HomeStitchView: View {
     private var recentStitchesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(completedStitchFiles.isEmpty ? "最近保存" : "最近保存 (\(completedStitchFiles.count))")
+                Text(completedStitchFiles.isEmpty ? AppL10n.t("最近保存", "Recent") : AppL10n.t("最近保存 (\(completedStitchFiles.count))", "Recent (\(completedStitchFiles.count))"))
                     .font(.system(.footnote, design: .rounded).weight(.bold))
                     .foregroundStyle(.secondary)
                 
                 Spacer()
                 
                 if !completedStitchFiles.isEmpty {
-                    Button("清空") {
+                    Button(AppL10n.t("清空", "Clear")) {
                         isShowingClearHistoryAlert = true
                     }
                     .font(.caption2)
@@ -826,13 +826,13 @@ public struct HomeStitchView: View {
                                 if let img = UIImage(contentsOfFile: item.url.path) {
                                     UIPasteboard.general.image = img
                                     HapticFeedbackManager.shared.triggerSnap()
-                                    showToast(message: "已复制长截图到剪贴板")
+                                    showToast(message: AppL10n.t("已复制长截图到剪贴板", "Copied to clipboard"))
                                 }
                             } label: {
                                 HStack(spacing: 3) {
                                     Image(systemName: "doc.on.doc.fill")
                                         .font(.system(size: 9, weight: .semibold))
-                                    Text("复制")
+                                    Text(AppL10n.t("复制", "Copy"))
                                         .font(.system(size: 10, weight: .bold))
                                 }
                                 .padding(.horizontal, 8)
@@ -851,7 +851,7 @@ public struct HomeStitchView: View {
                         .font(.title3)
                         .foregroundStyle(.tertiary)
                     
-                    Text("暂无长截图历史，保存后的长图会在此显示")
+                    Text(AppL10n.t("暂无长截图历史，保存后的长图会在此显示", "No recent stitches yet. Saved images appear here."))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     
@@ -920,7 +920,7 @@ public struct HomeStitchView: View {
         }
         guard !activeBroadcastSlices.isEmpty else { return }
         processingProgress = 0.05
-        processingStatusMessage = "正在拼接录屏画面..."
+        processingStatusMessage = AppL10n.t("正在拼接录屏画面...", "Stitching recording...")
         isProcessingStitch = true
         
         Task {
@@ -948,7 +948,7 @@ public struct HomeStitchView: View {
             } catch {
                 await MainActor.run {
                     self.finishProcessingHUD()
-                    self.showToast(message: "录屏未提取到足够的重合画面，请重新录制")
+                    self.showToast(message: AppL10n.t("录屏未提取到足够的重合画面，请重新录制", "Not enough overlapping frames found. Please record again."))
                 }
             }
         }
@@ -963,7 +963,7 @@ public struct HomeStitchView: View {
         }
         
         processingProgress = 0.02
-        processingStatusMessage = "正在读取截图..."
+        processingStatusMessage = AppL10n.t("正在读取截图...", "Loading screenshots...")
         isProcessingStitch = true
         Task {
             #if canImport(UIKit)
@@ -987,7 +987,7 @@ public struct HomeStitchView: View {
                 await MainActor.run {
                     self.updateStitchProgress(
                         0.02 + 0.23 * Double(index + 1) / Double(max(1, totalItems)),
-                        message: "正在读取截图 (\(index + 1)/\(totalItems))..."
+                        message: AppL10n.t("正在读取截图 (\(index + 1)/\(totalItems))...", "Loading screenshots (\(index + 1)/\(totalItems))...")
                     )
                 }
             }
@@ -996,7 +996,7 @@ public struct HomeStitchView: View {
                 await MainActor.run {
                     self.finishProcessingHUD()
                     self.selectedPhotoItems.removeAll()
-                    self.showToast(message: "请至少选择 2 张连续截图进行拼接")
+                    self.showToast(message: AppL10n.t("请至少选择 2 张连续截图进行拼接", "Please select at least 2 screenshots to stitch"))
                 }
                 return
             }
@@ -1037,7 +1037,7 @@ public struct HomeStitchView: View {
                 await MainActor.run {
                     self.finishProcessingHUD()
                     self.selectedPhotoItems.removeAll()
-                    self.showToast(message: "请至少选择 2 张连续截图进行拼接")
+                    self.showToast(message: AppL10n.t("请至少选择 2 张连续截图进行拼接", "Please select at least 2 screenshots to stitch"))
                 }
                 return
             }
@@ -1061,7 +1061,7 @@ public struct HomeStitchView: View {
                 await MainActor.run {
                     self.finishProcessingHUD()
                     self.selectedPhotoItems.removeAll()
-                    self.showToast(message: "截图无明显连续重合部分，请检查选取")
+                    self.showToast(message: AppL10n.t("截图无明显连续重合部分，请检查选取", "No continuous overlap found. Please check selected screenshots."))
                 }
             }
         }
@@ -1076,7 +1076,7 @@ public struct HomeStitchView: View {
         }
         
         processingProgress = 0.02
-        processingStatusMessage = "正在导入录屏视频..."
+        processingStatusMessage = AppL10n.t("正在导入录屏视频...", "Importing video...")
         isProcessingStitch = true
         Task {
             #if canImport(UIKit)
@@ -1104,7 +1104,7 @@ public struct HomeStitchView: View {
                 await MainActor.run {
                     self.finishProcessingHUD()
                     self.selectedVideoPickerItems.removeAll()
-                    self.showToast(message: "无法直接读取选中的视频，请确认相册权限或重试")
+                    self.showToast(message: AppL10n.t("无法直接读取选中的视频，请确认相册权限或重试", "Could not read video. Check Photos permissions or try again."))
                 }
                 return
             }
@@ -1128,13 +1128,13 @@ public struct HomeStitchView: View {
                     await MainActor.run {
                         self.finishProcessingHUD()
                         self.selectedVideoPickerItems.removeAll()
-                        self.showToast(message: "视频中未检测到足够的滑动画面")
+                        self.showToast(message: AppL10n.t("视频中未检测到足够的滑动画面", "Not enough scrolling detected in video"))
                     }
                     return
                 }
                 
                 await MainActor.run {
-                    self.updateStitchProgress(0.62, message: "正在准备拼接画面...")
+                    self.updateStitchProgress(0.62, message: AppL10n.t("正在准备拼接画面...", "Preparing frames..."))
                 }
                 
                 var paths: [String] = []
@@ -1162,7 +1162,7 @@ public struct HomeStitchView: View {
                 await MainActor.run {
                     self.finishProcessingHUD()
                     self.selectedVideoPickerItems.removeAll()
-                    self.showToast(message: "视频抽帧拼接失败: \(error.localizedDescription)")
+                    self.showToast(message: AppL10n.t("视频抽帧拼接失败: \(error.localizedDescription)", "Video stitch failed: \(error.localizedDescription)"))
                 }
             }
         }
@@ -1175,7 +1175,7 @@ public struct HomeStitchView: View {
         }
         
         processingProgress = 0.02
-        processingStatusMessage = "正在读取 \(assets.count) 张截图..."
+        processingStatusMessage = AppL10n.t("正在读取 \(assets.count) 张截图...", "Loading \(assets.count) screenshots...")
         isProcessingStitch = true
         let imageManager = PHImageManager.default()
         let requestOptions = PHImageRequestOptions()
@@ -1205,7 +1205,7 @@ public struct HomeStitchView: View {
                 await MainActor.run {
                     self.updateStitchProgress(
                         0.02 + 0.20 * Double(index + 1) / Double(max(1, totalAssets)),
-                        message: "正在读取截图 (\(index + 1)/\(totalAssets))..."
+                        message: AppL10n.t("正在读取截图 (\(index + 1)/\(totalAssets))...", "Loading screenshots (\(index + 1)/\(totalAssets))...")
                     )
                 }
             }
@@ -1213,7 +1213,7 @@ public struct HomeStitchView: View {
             guard paths.count >= 2 else {
                 await MainActor.run {
                     self.finishProcessingHUD()
-                    self.showToast(message: "相册未能获取到完整截图数据，请检查网络或重新选取")
+                    self.showToast(message: AppL10n.t("相册未能获取到完整截图数据，请检查网络或重新选取", "Could not load screenshots from Photos. Please try again."))
                 }
                 return
             }
@@ -1228,7 +1228,7 @@ public struct HomeStitchView: View {
                     }
                 }
                 await MainActor.run {
-                    self.updateStitchProgress(0.92, message: "正在生成高清长图...")
+                    self.updateStitchProgress(0.92, message: AppL10n.t("正在生成高清长图...", "Saving long screenshot..."))
                 }
                 let tempOutput = FileManager.default.temporaryDirectory.appendingPathComponent("ScrollSnap_\(Int(Date().timeIntervalSince1970)).jpg")
                 defer {
@@ -1276,14 +1276,16 @@ public struct HomeStitchView: View {
                     HapticFeedbackManager.shared.triggerSnap()
                     SoundEffectManager.shared.playShutter()
                     StoreReviewManager.shared.recordSuccessfulExport()
-                    let msg = deleteOriginals ? "已保存长图，并已删除 \(sortedAssets.count) 张原截图" : "已保存长图至相册"
+                    let msg = deleteOriginals
+                        ? AppL10n.t("已保存长图，并已删除 \(sortedAssets.count) 张原截图", "Saved and deleted \(sortedAssets.count) originals")
+                        : AppL10n.t("已保存长图至相册", "Saved to Photos")
                     self.showToast(message: msg)
                     self.photoObserver.scanRecentScreenshots()
                 }
             } catch {
                 await MainActor.run {
                     self.finishProcessingHUD()
-                    self.showToast(message: "截图无明显连续重合部分，请检查选取")
+                    self.showToast(message: AppL10n.t("截图无明显连续重合部分，请检查选取", "No continuous overlap found. Please check selected screenshots."))
                 }
             }
         }
@@ -1296,7 +1298,7 @@ public struct HomeStitchView: View {
         }
         
         processingProgress = 0.02
-        processingStatusMessage = "正在读取截图..."
+        processingStatusMessage = AppL10n.t("正在读取截图...", "Loading screenshots...")
         isProcessingStitch = true
         let imageManager = PHImageManager.default()
         let requestOptions = PHImageRequestOptions()
@@ -1326,7 +1328,7 @@ public struct HomeStitchView: View {
                 await MainActor.run {
                     self.updateStitchProgress(
                         0.02 + 0.23 * Double(index + 1) / Double(max(1, totalAssets)),
-                        message: "正在读取截图 (\(index + 1)/\(totalAssets))..."
+                        message: AppL10n.t("正在读取截图 (\(index + 1)/\(totalAssets))...", "Loading screenshots (\(index + 1)/\(totalAssets))...")
                     )
                 }
             }
@@ -1334,7 +1336,7 @@ public struct HomeStitchView: View {
             guard paths.count >= 2 else {
                 await MainActor.run {
                     self.finishProcessingHUD()
-                    self.showToast(message: "相册未能获取到完整截图数据，请检查网络或重新选取")
+                    self.showToast(message: AppL10n.t("相册未能获取到完整截图数据，请检查网络或重新选取", "Could not load screenshots from Photos. Please try again."))
                 }
                 return
             }
@@ -1355,7 +1357,7 @@ public struct HomeStitchView: View {
             } else {
                 await MainActor.run {
                     self.finishProcessingHUD()
-                    self.showToast(message: "截图无明显连续重合部分，请检查选取")
+                    self.showToast(message: AppL10n.t("截图无明显连续重合部分，请检查选取", "No continuous overlap found. Please check selected screenshots."))
                 }
             }
         }
@@ -1368,7 +1370,7 @@ public struct HomeStitchView: View {
         }
         
         processingProgress = 0.02
-        processingStatusMessage = "正在读取相册录屏..."
+        processingStatusMessage = AppL10n.t("正在读取相册录屏...", "Loading screen recording...")
         isProcessingStitch = true
         let options = PHVideoRequestOptions()
         options.isNetworkAccessAllowed = true
@@ -1378,7 +1380,7 @@ public struct HomeStitchView: View {
             guard let avAsset = avAsset else {
                 Task { @MainActor in
                     self.finishProcessingHUD()
-                    self.showToast(message: "无法读取视频，可能正在从 iCloud 下载")
+                    self.showToast(message: AppL10n.t("无法读取视频，可能正在从 iCloud 下载", "Could not read video (may still be downloading from iCloud)"))
                 }
                 return
             }
@@ -1409,13 +1411,13 @@ public struct HomeStitchView: View {
                     guard frames.count >= 2 else {
                         await MainActor.run {
                             self.finishProcessingHUD()
-                            self.showToast(message: "视频未能提取到足够的滚动画面")
+                            self.showToast(message: AppL10n.t("视频未能提取到足够的滚动画面", "Not enough scrolling content found in video"))
                         }
                         return
                     }
                     
                     await MainActor.run {
-                        self.updateStitchProgress(0.58, message: "正在准备拼接画面...")
+                        self.updateStitchProgress(0.58, message: AppL10n.t("正在准备拼接画面...", "Preparing frames..."))
                     }
                     
                     var paths: [String] = []
@@ -1446,7 +1448,7 @@ public struct HomeStitchView: View {
                     }
                     
                     await MainActor.run {
-                        self.updateStitchProgress(0.93, message: "正在生成高清长图...")
+                        self.updateStitchProgress(0.93, message: AppL10n.t("正在生成高清长图...", "Saving long screenshot..."))
                     }
                     
                     let tempOutput = FileManager.default.temporaryDirectory.appendingPathComponent("ScrollSnap_Video_\(Int(Date().timeIntervalSince1970)).jpg")
@@ -1495,14 +1497,16 @@ public struct HomeStitchView: View {
                         HapticFeedbackManager.shared.triggerSnap()
                         SoundEffectManager.shared.playShutter()
                         StoreReviewManager.shared.recordSuccessfulExport()
-                        let msg = deleteOriginalVideo ? "已从录屏生成长图，并已删除原视频" : "已从录屏生成长图并保存至相册"
+                        let msg = deleteOriginalVideo
+                            ? AppL10n.t("已从录屏生成长图，并已删除原视频", "Saved from video and deleted original")
+                            : AppL10n.t("已从录屏生成长图并保存至相册", "Saved from video to Photos")
                         self.showToast(message: msg)
                         self.photoObserver.scanRecentScreenshots()
                     }
                 } catch {
                     await MainActor.run {
                         self.finishProcessingHUD()
-                        self.showToast(message: "视频画面未能找到足够重合部分，请放慢滑动速度重试")
+                        self.showToast(message: AppL10n.t("视频画面未能找到足够重合部分，请放慢滑动速度重试", "Could not find enough overlap. Try scrolling a bit steadier."))
                     }
                 }
             }
@@ -1538,8 +1542,8 @@ private struct CompletedStitchItem: Identifiable {
 
 private func formatRecentTime(_ date: Date) -> String {
     let diff = Date().timeIntervalSince(date)
-    if diff < 60 { return "刚刚" }
-    if diff < 3600 { return "\(Int(diff / 60)) 分钟前" }
+    if diff < 60 { return AppL10n.t("刚刚", "Just now") }
+    if diff < 3600 { return AppL10n.t("\(Int(diff / 60)) 分钟前", "\(Int(diff / 60))m ago") }
     let formatter = DateFormatter()
     formatter.dateFormat = Calendar.current.isDateInToday(date) ? "HH:mm" : "MM-dd HH:mm"
     return formatter.string(from: date)
@@ -1655,10 +1659,10 @@ private struct BroadcastGuideSheet: View {
                             size: 54,
                             cornerRadius: ScrollSnapTheme.Radius.md
                         )
-                        Text("滚动录屏拼接长图")
+                        Text(AppL10n.t("滚动录屏拼接长图", "Live Scroll Screen Capture"))
                             .font(.system(.title3, design: .rounded).weight(.bold))
                             .foregroundStyle(.primary)
-                        Text("在微信、小红书或任意应用内匀速向下滑动屏幕，系统录屏将在后台自动提取画面并拼接成长图，无需多次截屏。")
+                        Text(AppL10n.t("在任意应用内匀速向下滑动屏幕，系统录屏将在后台自动提取画面并拼接成长图，无需多次截屏。", "Scroll smoothly inside any app while recording. ScrollSnap stitches the frames offline automatically."))
                             .font(ScrollSnapTheme.FontToken.captionHint)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -1669,7 +1673,7 @@ private struct BroadcastGuideSheet: View {
                     #if canImport(ReplayKit)
                     // Quick Launch Action Box
                     VStack(spacing: 8) {
-                        Text("快捷启动")
+                        Text(AppL10n.t("快捷启动", "Quick Start"))
                             .font(.system(.caption, design: .rounded).weight(.semibold))
                             .foregroundStyle(.secondary)
                         
@@ -1680,7 +1684,7 @@ private struct BroadcastGuideSheet: View {
                             HStack(spacing: 8) {
                                 Image(systemName: "record.circle.fill")
                                     .foregroundStyle(Color.accentColor)
-                                Text("启动 ScrollSnap 录屏")
+                                Text(AppL10n.t("启动 ScrollSnap 录屏", "Start ScrollSnap Recording"))
                                     .font(.system(size: 14, weight: .bold, design: .rounded))
                                     .foregroundStyle(Color.accentColor)
                             }
@@ -1702,29 +1706,29 @@ private struct BroadcastGuideSheet: View {
                     VStack(spacing: 12) {
                         guideStepCard(
                             stepNumber: "1",
-                            title: "长按控制中心的录屏按钮",
-                            description: "打开控制中心，长按录屏图标，勾选「ScrollSnap」后点击「开始直播」。",
+                            title: AppL10n.t("长按控制中心的录屏按钮", "Hold Control Center Record"),
+                            description: AppL10n.t("打开控制中心，长按录屏图标，勾选「ScrollSnap」后点击「开始直播」。", "Open Control Center, long-press Screen Record, select ScrollSnap and tap Start Broadcast."),
                             iconName: "hand.tap.fill",
                             tint: Color.accentColor
                         )
                         guideStepCard(
                             stepNumber: "2",
-                            title: "切换到目标应用",
-                            description: "切回微信、网页或聊天记录等需要长截图的界面，等待 3 秒倒计时结束。",
+                            title: AppL10n.t("切换到目标应用", "Switch to Target App"),
+                            description: AppL10n.t("切回微信、网页或聊天记录等需要长截图的界面，等待 3 秒倒计时结束。", "Switch to the chat, article, or feed you want to capture after the 3s countdown."),
                             iconName: "app.badge.fill",
                             tint: Color.accentColor
                         )
                         guideStepCard(
                             stepNumber: "3",
-                            title: "匀速向下滑动",
-                            description: "平稳向下滑动屏幕，系统会在后台自动去除重合部分。",
+                            title: AppL10n.t("匀速向下滑动", "Scroll Down Steadily"),
+                            description: AppL10n.t("平稳向下滑动屏幕，系统会在后台自动去除重合部分。", "Scroll smoothly down the page; frames are captured automatically."),
                             iconName: "arrow.down.circle.fill",
                             tint: Color.accentColor
                         )
                         guideStepCard(
                             stepNumber: "4",
-                            title: "点击顶部红点停止录屏",
-                            description: "滑完后点击灵动岛或状态栏红点停止录制，打开 ScrollSnap 即可查看长图。",
+                            title: AppL10n.t("点击顶部红点停止录屏", "Tap Red Indicator to Stop"),
+                            description: AppL10n.t("滑完后点击灵动岛或状态栏红点停止录制，打开 ScrollSnap 即可查看长图。", "Tap the status bar/Dynamic Island indicator to stop, then return to ScrollSnap."),
                             iconName: "checkmark.seal.fill",
                             tint: Color.accentColor
                         )
@@ -1736,10 +1740,10 @@ private struct BroadcastGuideSheet: View {
                             .font(.title3)
                             .foregroundStyle(.secondary)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("本地离线处理 · 不上传网络")
+                            Text(AppL10n.t("本地离线处理 · 不上传网络", "On-Device Privacy · Offline"))
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundStyle(.primary)
-                            Text("所有录屏画面均在手机本地处理，不经过任何外部服务器。")
+                            Text(AppL10n.t("所有录屏画面均在手机本地处理，不经过任何外部服务器。", "All captured frames are processed locally on your iPhone and never leave your device."))
                                 .font(.system(size: 10))
                                 .foregroundStyle(.secondary)
                         }
@@ -1751,11 +1755,11 @@ private struct BroadcastGuideSheet: View {
                 .padding(.bottom, 24)
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("滚动录屏指南")
+            .navigationTitle(AppL10n.t("滚动录屏指南", "Scroll Capture Guide"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button(AppL10n.t("完成", "Done")) { dismiss() }
                         .font(.body.weight(.bold))
                 }
             }
@@ -1810,10 +1814,10 @@ private struct ActionShortcutGuideSheet: View {
                             size: 54,
                             cornerRadius: ScrollSnapTheme.Radius.md
                         )
-                        Text("轻点背面与操作按钮拼图")
+                        Text(AppL10n.t("轻点背面与操作按钮拼图", "Back Tap & Action Button"))
                             .font(.system(.title3, design: .rounded).weight(.bold))
                             .foregroundStyle(.primary)
-                        Text("截屏后轻点手机背面两下，或长按侧边操作按钮，自动将最近截取的图片拼成长图并存入相册。")
+                        Text(AppL10n.t("截屏后轻点手机背面两下，或长按侧边操作按钮，自动将最近截取的图片拼成长图并存入相册。", "Take screenshots, then double-tap the back of your iPhone or press the Action Button to stitch and save automatically."))
                             .font(ScrollSnapTheme.FontToken.captionHint)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -1825,7 +1829,7 @@ private struct ActionShortcutGuideSheet: View {
                     HStack(spacing: 12) {
                         Button {
                             #if canImport(UIKit)
-                            UIPasteboard.general.string = "一键拼合长截图"
+                            UIPasteboard.general.string = AppL10n.t("拼接最近截图并复制", "Stitch Recent Screenshots & Copy")
                             HapticFeedbackManager.shared.triggerSnap()
                             withAnimation { isCopiedShortcutName = true }
                             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
@@ -1835,7 +1839,7 @@ private struct ActionShortcutGuideSheet: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: isCopiedShortcutName ? "checkmark" : "doc.on.doc.fill")
-                                Text(isCopiedShortcutName ? "已复制指令名" : "复制快捷指令名称")
+                                Text(isCopiedShortcutName ? AppL10n.t("已复制指令名", "Copied") : AppL10n.t("复制快捷指令名称", "Copy Shortcut Name"))
                             }
                             .font(.system(size: 12, weight: .bold, design: .rounded))
                             .frame(maxWidth: .infinity)
@@ -1854,7 +1858,7 @@ private struct ActionShortcutGuideSheet: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "arrow.up.right.square")
-                                Text("打开快捷指令 App")
+                                Text(AppL10n.t("打开快捷指令 App", "Open Shortcuts"))
                             }
                             .font(.system(size: 12, weight: .bold, design: .rounded))
                             .frame(maxWidth: .infinity)
@@ -1870,18 +1874,18 @@ private struct ActionShortcutGuideSheet: View {
                         // Method 1: Back Tap (Every iPhone)
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
-                                ScrollSnapBadge("方案 A · 所有 iPhone 通用", tint: .accentColor)
+                                ScrollSnapBadge(AppL10n.t("方案 A · 所有 iPhone 通用", "Option A · All iPhones"), tint: .accentColor)
                                 Spacer()
-                                Text("最推荐").font(.caption2.bold()).foregroundStyle(Color.accentColor)
+                                Text(AppL10n.t("最推荐", "Recommended")).font(.caption2.bold()).foregroundStyle(Color.accentColor)
                             }
-                            Text("轻点背面两下拼长图")
+                            Text(AppL10n.t("轻点背面两下拼长图", "Double Back Tap to Stitch"))
                                 .font(.system(size: 15, weight: .bold, design: .rounded))
                             
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("1. 打开系统「设置」->「辅助功能」->「触控」；")
-                                Text("2. 滑到最底部，点击「轻点背面」；")
-                                Text("3. 选择「轻点两下」（或轻点三下）；")
-                                Text("4. 在快捷指令列表勾选「ScrollSnap: 一键拼合长截图」。")
+                                Text(AppL10n.t("1. 打开系统「设置」->「辅助功能」->「触控」；", "1. Open Settings → Accessibility → Touch;"))
+                                Text(AppL10n.t("2. 滑到最底部，点击「轻点背面」；", "2. Scroll down and tap Back Tap;"))
+                                Text(AppL10n.t("3. 选择「轻点两下」（或轻点三下）；", "3. Choose Double Tap (or Triple Tap);"))
+                                Text(AppL10n.t("4. 在快捷指令列表勾选「ScrollSnap: 拼接最近截图并复制」。", "4. Pick \"Stitch Recent Screenshots & Copy\" under ScrollSnap."))
                             }
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
@@ -1893,18 +1897,18 @@ private struct ActionShortcutGuideSheet: View {
                         // Method 2: Action Button (15 Pro / 16)
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
-                                ScrollSnapBadge("方案 B · iPhone 15 Pro / 16", tint: .accentColor)
+                                ScrollSnapBadge(AppL10n.t("方案 B · iPhone 15 Pro / 16", "Option B · Action Button"), tint: .accentColor)
                                 Spacer()
-                                Text("侧键直出").font(.caption2.bold()).foregroundStyle(Color.accentColor)
+                                Text(AppL10n.t("侧键直出", "Hardware Key")).font(.caption2.bold()).foregroundStyle(Color.accentColor)
                             }
-                            Text("长按操作按钮 (Action Button)")
+                            Text(AppL10n.t("长按操作按钮 (Action Button)", "Press & Hold Action Button"))
                                 .font(.system(size: 15, weight: .bold, design: .rounded))
                             
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("1. 打开系统「设置」->「操作按钮」；")
-                                Text("2. 左右划动转盘，选择「快捷指令」；")
-                                Text("3. 点击选取，选择「ScrollSnap: 一键拼合长截图」；")
-                                Text("4. 截屏后长按操作按钮，自动完成拼接。")
+                                Text(AppL10n.t("1. 打开系统「设置」->「操作按钮」；", "1. Open Settings → Action Button;"))
+                                Text(AppL10n.t("2. 左右划动转盘，选择「快捷指令」；", "2. Swipe to Shortcut;"))
+                                Text(AppL10n.t("3. 点击选取，选择「ScrollSnap: 拼接最近截图并复制」；", "3. Select \"Stitch Recent Screenshots & Copy\" from ScrollSnap;"))
+                                Text(AppL10n.t("4. 截屏后长按操作按钮，自动完成拼接。", "4. Take screenshots, then hold Action Button to stitch instantly."))
                             }
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
@@ -1919,10 +1923,13 @@ private struct ActionShortcutGuideSheet: View {
                         HStack(spacing: 6) {
                             Image(systemName: "info.circle.fill")
                                 .foregroundStyle(Color.accentColor)
-                            Text("使用示例")
+                            Text(AppL10n.t("使用示例", "Example"))
                                 .font(.system(size: 13, weight: .bold))
                         }
-                        Text("在微信中连续截几张图，轻敲手机背面两下听到快门提示音，回到聊天输入框长按粘贴即可发送。无需手动打开应用。")
+                        Text(AppL10n.t(
+                            "在微信中连续截几张图，轻敲手机背面两下听到快门提示音，回到聊天输入框长按粘贴即可发送。无需手动打开应用。",
+                            "Take consecutive screenshots in WhatsApp, Safari, or any app, double-tap the back of your iPhone, and paste the stitched image directly without opening the app."
+                        ))
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1934,11 +1941,11 @@ private struct ActionShortcutGuideSheet: View {
                 .padding(.bottom, 24)
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("快捷拼图设置")
+            .navigationTitle(AppL10n.t("快捷拼图设置", "Shortcut Setup"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button(AppL10n.t("完成", "Done")) { dismiss() }
                         .font(.body.weight(.bold))
                 }
             }

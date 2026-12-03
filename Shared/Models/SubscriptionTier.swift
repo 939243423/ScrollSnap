@@ -10,22 +10,22 @@ public enum SubscriptionTier: String, CaseIterable, Identifiable {
     public var title: String {
         switch self {
         case .freeTier:
-            return "免费体验"
+            return AppL10n.t("免费体验", "Free")
         case .annualPro:
-            return "年度会员"
+            return AppL10n.t("年度会员", "Annual Pro")
         case .lifetimePro:
-            return "永久会员"
+            return AppL10n.t("永久会员", "Lifetime Pro")
         }
     }
     
     public var priceDisplayText: String {
         switch self {
         case .freeTier:
-            return "每天免费 2 次"
+            return AppL10n.t("每天免费 2 次", "2 free per day")
         case .annualPro:
-            return "¥3.00 / 年"
+            return AppL10n.t("¥3.00 / 年", "$0.99 / year")
         case .lifetimePro:
-            return "¥18.00 永久买断"
+            return AppL10n.t("¥18.00 永久买断", "$2.99 one-time")
         }
     }
     

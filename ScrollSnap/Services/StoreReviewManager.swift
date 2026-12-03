@@ -116,8 +116,8 @@ public final class StoreReviewManager: ObservableObject {
         let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
         let buildNumber = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
         
-        let subject = "ScrollSnap 建议与问题反馈 (v\(appVersion))"
-        let body = """
+        let subject = AppL10n.t("ScrollSnap 建议与问题反馈 (v\(appVersion))", "ScrollSnap Feedback (v\(appVersion))")
+        let body = AppL10n.t("""
         
         
         -----------------------------------
@@ -125,9 +125,17 @@ public final class StoreReviewManager: ObservableObject {
         应用版本: \(appVersion) (\(buildNumber))
         系统版本: iOS \(systemVersion)
         设备机型: \(model)
-        拼接引擎: CoreGraphics NCC + Metal
         -----------------------------------
-        """
+        """, """
+        
+        
+        -----------------------------------
+        Please describe your feedback or issue above this line.
+        App Version: \(appVersion) (\(buildNumber))
+        iOS Version: iOS \(systemVersion)
+        Device: \(model)
+        -----------------------------------
+        """)
         
         let encodedSubject = subject.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
         let encodedBody = body.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""

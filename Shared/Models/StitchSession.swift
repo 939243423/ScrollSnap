@@ -10,13 +10,13 @@ public enum StitchError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .emptySlices:
-            return "没有可供拼接的截图或视频画面"
+            return AppL10n.t("没有可供拼接的截图或视频画面", "No screenshots or video frames to stitch")
         case .renderFailed:
-            return "长截图渲染失败"
+            return AppL10n.t("长截图渲染失败", "Failed to render long screenshot")
         case .fileWriteFailed:
-            return "保存图片文件失败，请检查存储空间"
+            return AppL10n.t("保存图片文件失败，请检查存储空间", "Failed to save image. Please check available storage.")
         case .invalidDimensions:
-            return "图片尺寸异常"
+            return AppL10n.t("图片尺寸异常", "Invalid image dimensions")
         }
     }
 }
@@ -30,11 +30,11 @@ public enum AppLayoutScenario: String, Codable, CaseIterable {
     
     public var title: String {
         switch self {
-        case .chatApp: return "微信聊天"
-        case .splitMedia: return "分屏视频/图文"
-        case .cardFeed: return "社交信息流"
-        case .webArticle: return "网页文章"
-        case .generalScroll: return "长图滚动"
+        case .chatApp: return AppL10n.t("微信聊天", "Chat")
+        case .splitMedia: return AppL10n.t("分屏视频/图文", "Video & Comments")
+        case .cardFeed: return AppL10n.t("社交信息流", "Feed")
+        case .webArticle: return AppL10n.t("网页文章", "Web Article")
+        case .generalScroll: return AppL10n.t("长图滚动", "Scroll")
         }
     }
 }
@@ -52,17 +52,17 @@ public enum StitchPresetMode: String, Codable, CaseIterable, Identifiable {
     public var title: String {
         switch self {
         case .smartAuto:
-            return "自动识别"
+            return AppL10n.t("自动识别", "Auto")
         case .chatRecord:
-            return "微信聊天"
+            return AppL10n.t("微信聊天", "Chat")
         case .webArticle:
-            return "网页文章"
+            return AppL10n.t("网页文章", "Web Page")
         case .continuousFeed:
-            return "长图滚动"
+            return AppL10n.t("长图滚动", "Feed")
         case .movieSubtitles:
-            return "电影台词"
+            return AppL10n.t("电影台词", "Subtitles")
         case .horizontalCompare:
-            return "横向对比"
+            return AppL10n.t("横向对比", "Side by Side")
         }
     }
     
@@ -157,7 +157,7 @@ public struct StitchSession: Codable, Identifiable {
         source: StitchCaptureSource = .photoLibrary,
         presetMode: StitchPresetMode = .chatRecord,
         slices: [StitchItem] = [],
-        title: String = "长截图",
+        title: String = AppL10n.t("长截图", "Long Screenshot"),
         deviceScreenWidth: CGFloat = 393,
         deviceScreenScale: CGFloat = 3.0,
         hasAppliedDeviceFrame: Bool = false,

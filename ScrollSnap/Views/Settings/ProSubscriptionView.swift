@@ -62,10 +62,10 @@ public struct ProSubscriptionView: View {
                                     .foregroundStyle(Color.accentColor)
                                 
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(storeKit.currentTier == .lifetimePro ? "永久会员已激活" : "年度会员已激活")
+                                    Text(storeKit.currentTier == .lifetimePro ? AppL10n.t("永久会员已激活", "Lifetime Pro Active") : AppL10n.t("年度会员已激活", "Annual Pro Active"))
                                         .font(.system(.subheadline, design: .rounded).weight(.bold))
                                         .foregroundStyle(.primary)
-                                    Text("已解锁无限次拼接、无水印、无损 PNG 与 PDF 导出")
+                                    Text(AppL10n.t("已解锁无限次拼接、无水印、无损 PNG 与 PDF 导出", "Unlimited stitching, clean export, lossless PNG and PDF unlocked"))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -79,13 +79,13 @@ public struct ProSubscriptionView: View {
                                     .font(.system(size: 14, weight: .semibold))
                                     .foregroundStyle(Color.accentColor)
                                 
-                                Text("今日免费额度: 剩余 \(quotaManager.remainingDailyFreeStitches) / \(QuotaManager.defaultDailyLimit) 次")
+                                Text(AppL10n.t("今日免费额度: 剩余 \(quotaManager.remainingDailyFreeStitches) / \(QuotaManager.defaultDailyLimit) 次", "Daily free quota: \(quotaManager.remainingDailyFreeStitches) / \(QuotaManager.defaultDailyLimit) left"))
                                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
                                     .foregroundStyle(.primary)
                                 
                                 Spacer()
                                 
-                                Text("每日 00:00 自动刷新")
+                                Text(AppL10n.t("每日 00:00 自动刷新", "Resets at midnight"))
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
@@ -98,26 +98,26 @@ public struct ProSubscriptionView: View {
                             perkRow(
                                 icon: "photo.on.rectangle.angled",
                                 tint: .accentColor,
-                                title: "无限次拼接与提取",
-                                detail: "不限每日次数，随时拼接截图、录屏与网页（免费版每日 2 次）"
+                                title: AppL10n.t("无限次拼接与提取", "Unlimited Stitching"),
+                                detail: AppL10n.t("不限每日次数，随时拼接截图、录屏与网页（免费版每日 2 次）", "No daily cap for screenshots, recordings, and web pages (2 free/day)")
                             )
                             perkRow(
                                 icon: "checkmark.seal",
                                 tint: .accentColor,
-                                title: "自动去除导出水印",
-                                detail: "保存与分享长图干净无底部签名，可在设置中自由开关"
+                                title: AppL10n.t("自动去除导出水印", "No Watermark"),
+                                detail: AppL10n.t("保存与分享长图干净无底部签名，可在设置中自由开关", "Clean exports with no footer signature; toggle anytime in Settings")
                             )
                             perkRow(
                                 icon: "doc.richtext",
                                 tint: .accentColor,
-                                title: "无损 PNG 与 PDF 导出",
-                                detail: "解锁超清无损 PNG 及多页可翻页 PDF 文档导出格式"
+                                title: AppL10n.t("无损 PNG 与 PDF 导出", "Lossless PNG & PDF"),
+                                detail: AppL10n.t("解锁超清无损 PNG 及多页可翻页 PDF 文档导出格式", "Export ultra-crisp lossless PNG or paginated PDF documents")
                             )
                             perkRow(
                                 icon: "square.grid.3x3",
                                 tint: .accentColor,
-                                title: "完整编辑与切图工具",
-                                detail: "调接缝、隐私打码、画笔标注与九宫格切图全支持"
+                                title: AppL10n.t("完整编辑与切图工具", "Full Editing Suite"),
+                                detail: AppL10n.t("调接缝、隐私打码、画笔标注与九宫格切图全支持", "Seam tuning, privacy blur/mosaic, markup, and grid slicing included")
                             )
                         }
                     }
@@ -130,7 +130,7 @@ public struct ProSubscriptionView: View {
                             HStack(spacing: 8) {
                                 Image(systemName: "checkmark.seal.fill")
                                     .foregroundStyle(Color.accentColor)
-                                Text("您已拥有永久会员资格")
+                                Text(AppL10n.t("您已拥有永久会员资格", "You have Lifetime Pro"))
                                     .font(.subheadline.bold())
                             }
                             .padding(.vertical, 8)
@@ -139,7 +139,7 @@ public struct ProSubscriptionView: View {
                                 HStack(spacing: 8) {
                                     Image(systemName: "checkmark.seal.fill")
                                         .foregroundStyle(Color.accentColor)
-                                    Text("已开通年度会员 · 全部功能已解锁")
+                                    Text(AppL10n.t("已开通年度会员 · 全部功能已解锁", "Annual Pro Active · All features unlocked"))
                                         .font(.subheadline.bold())
                                 }
                                 .padding(.vertical, 4)
@@ -147,20 +147,20 @@ public struct ProSubscriptionView: View {
                                 HStack(spacing: 12) {
                                     planOptionCard(
                                         tier: .annualPro,
-                                        title: "年度会员",
+                                        title: AppL10n.t("年度会员", "Annual"),
                                         price: storeKit.annualPriceText,
-                                        period: "/ 年",
-                                        footnote: "按年自动续费 · 随时取消",
+                                        period: AppL10n.t("/ 年", "/ yr"),
+                                        footnote: AppL10n.t("按年自动续费 · 随时取消", "Renews yearly · Cancel anytime"),
                                         badge: nil
                                     )
                                     
                                     planOptionCard(
                                         tier: .lifetimePro,
-                                        title: "永久会员",
+                                        title: AppL10n.t("永久会员", "Lifetime"),
                                         price: storeKit.lifetimePriceText,
-                                        period: "买断",
-                                        footnote: "一次付费 · 永久使用",
-                                        badge: "推荐"
+                                        period: AppL10n.t("买断", "Once"),
+                                        footnote: AppL10n.t("一次付费 · 永久使用", "One-time purchase · Forever"),
+                                        badge: AppL10n.t("推荐", "Best")
                                     )
                                 }
                             }
@@ -186,7 +186,7 @@ public struct ProSubscriptionView: View {
                             .disabled(isPurchasing)
                             
                             if selectedPlan == .annualPro && storeKit.currentTier == .freeTier {
-                                Text("确认订阅后将通过 Apple ID 扣款，到期前 24 小时自动续费，可在系统设置中随时取消。")
+                                Text(AppL10n.t("确认订阅后将通过 Apple ID 扣款，到期前 24 小时自动续费，可在系统设置中随时取消。", "Payment charged to your Apple ID at confirmation. Auto-renews annually unless canceled 24h before period ends."))
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                                     .multilineTextAlignment(.center)
@@ -195,7 +195,7 @@ public struct ProSubscriptionView: View {
                         }
                         
                         // Restore Purchases
-                        Button("恢复购买 (Restore Purchases)") {
+                        Button(AppL10n.t("恢复购买", "Restore Purchases")) {
                             Task {
                                 await storeKit.restorePurchases()
                             }
@@ -205,7 +205,7 @@ public struct ProSubscriptionView: View {
                         
                         #if DEBUG
                         // Developer Quick Unlock for Testing
-                        Button("开发测试：模拟解锁（\(selectedPlan.title)）") {
+                        Button(AppL10n.t("开发测试：模拟解锁（\(selectedPlan.title)）", "Debug: Unlock (\(selectedPlan.title))")) {
                             storeKit.unlockLocally(tier: selectedPlan)
                             HapticFeedbackManager.shared.triggerSuccess()
                             dismiss()
@@ -217,9 +217,9 @@ public struct ProSubscriptionView: View {
                         
                         // Legal Links (App Store Guideline 3.1.2 Compliance)
                         HStack(spacing: 14) {
-                            Link("隐私政策", destination: URL(string: "https://939243423.github.io/protocol__ScrollSnap/privacy.html")!)
+                            Link(AppL10n.t("隐私政策", "Privacy Policy"), destination: URL(string: "https://939243423.github.io/protocol__ScrollSnap/privacy.html")!)
                             Text("·")
-                            Link("服务条款与 EULA", destination: URL(string: "https://939243423.github.io/protocol__ScrollSnap/terms.html")!)
+                            Link(AppL10n.t("服务条款与 EULA", "Terms & EULA"), destination: URL(string: "https://939243423.github.io/protocol__ScrollSnap/terms.html")!)
                         }
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
@@ -234,16 +234,16 @@ public struct ProSubscriptionView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") {
+                    Button(AppL10n.t("完成", "Done")) {
                         dismiss()
                     }
                 }
             }
-            .alert("购买提示", isPresented: Binding(
+            .alert(AppL10n.t("购买提示", "Purchase Notice"), isPresented: Binding(
                 get: { purchaseErrorMessage != nil },
                 set: { if !$0 { purchaseErrorMessage = nil } }
             )) {
-                Button("好", role: .cancel) {}
+                Button(AppL10n.t("好", "OK"), role: .cancel) {}
             } message: {
                 Text(purchaseErrorMessage ?? "")
             }
@@ -274,30 +274,33 @@ public struct ProSubscriptionView: View {
     private var heroTitleText: String {
         switch storeKit.currentTier {
         case .lifetimePro:
-            return "ScrollSnap 永久会员"
+            return AppL10n.t("ScrollSnap 永久会员", "ScrollSnap Lifetime Pro")
         case .annualPro:
-            return "ScrollSnap 年度会员"
+            return AppL10n.t("ScrollSnap 年度会员", "ScrollSnap Annual Pro")
         case .freeTier:
-            return "解锁 ScrollSnap 会员"
+            return AppL10n.t("解锁 ScrollSnap 会员", "Unlock ScrollSnap Pro")
         }
     }
     
     private var heroSubtitleText: String {
         if storeKit.isProUser {
-            return "您已解锁全部功能，享有无限制长截图拼接与无水印导出。"
+            return AppL10n.t("您已解锁全部功能，享有无限制长截图拼接与无水印导出。", "All features unlocked: unlimited stitching and watermark-free export.")
         }
-        return "每天免费提供 2 次拼图额度。按年仅 \(storeKit.annualPriceText)/年，或 \(storeKit.lifetimePriceText) 永久买断。"
+        return AppL10n.t(
+            "每天免费提供 2 次拼图额度。按年仅 \(storeKit.annualPriceText)/年，或 \(storeKit.lifetimePriceText) 永久买断。",
+            "Includes 2 free stitches daily. Go unlimited for \(storeKit.annualPriceText)/year or \(storeKit.lifetimePriceText) lifetime."
+        )
     }
     
     private var purchaseButtonTitle: String {
         let targetTier = storeKit.currentTier == .annualPro ? .lifetimePro : selectedPlan
         switch targetTier {
         case .annualPro:
-            return "开通年度会员 · \(storeKit.annualPriceText)/年"
+            return AppL10n.t("开通年度会员 · \(storeKit.annualPriceText)/年", "Start Annual Plan · \(storeKit.annualPriceText)/yr")
         case .lifetimePro:
             return storeKit.currentTier == .annualPro
-                ? "升级为永久买断 · \(storeKit.lifetimePriceText)"
-                : "支付 \(storeKit.lifetimePriceText) 永久买断"
+                ? AppL10n.t("升级为永久买断 · \(storeKit.lifetimePriceText)", "Upgrade to Lifetime · \(storeKit.lifetimePriceText)")
+                : AppL10n.t("支付 \(storeKit.lifetimePriceText) 永久买断", "Unlock Lifetime · \(storeKit.lifetimePriceText)")
         case .freeTier:
             return ""
         }
@@ -394,7 +397,7 @@ public struct ProSubscriptionView: View {
                     HapticFeedbackManager.shared.triggerSnap()
                     dismiss()
                     #else
-                    self.purchaseErrorMessage = "购买未完成，请重试"
+                    self.purchaseErrorMessage = AppL10n.t("购买未完成，请重试", "Purchase did not complete. Please try again.")
                     #endif
                 }
             }

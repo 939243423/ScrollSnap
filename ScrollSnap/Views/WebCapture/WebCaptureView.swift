@@ -11,7 +11,7 @@ public struct WebCaptureView: View {
     @State private var estimatedProgress: Double = 0.0
     @State private var canGoBack: Bool = false
     @State private var canGoForward: Bool = false
-    @State private var pageTitle: String = "网页长截图"
+    @State private var pageTitle: String = AppL10n.t("网页长截图", "Web Capture")
     @State private var isCapturing: Bool = false
     @State private var captureStatusHint: String = ""
     @State private var recentURLs: [String] = UserDefaults.standard.stringArray(forKey: "ScrollSnap_RecentWebCaptureURLs") ?? []
@@ -68,11 +68,11 @@ public struct WebCaptureView: View {
                     bottomFloatingDock
                 }
             }
-            .navigationTitle(hasLoadedPage && !pageTitle.isEmpty ? pageTitle : "网页长截图")
+            .navigationTitle(hasLoadedPage && !pageTitle.isEmpty ? pageTitle : AppL10n.t("网页长截图", "Web Capture"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("取消") {
+                    Button(AppL10n.t("取消", "Cancel")) {
                         dismiss()
                     }
                     .font(.body)
@@ -98,7 +98,7 @@ public struct WebCaptureView: View {
                 .font(.system(size: 14))
                 .foregroundStyle(.secondary)
             
-            TextField("输入或粘贴网页地址...", text: $urlInputText)
+            TextField(AppL10n.t("输入或粘贴网页地址...", "Enter URL or search..."), text: $urlInputText)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -188,14 +188,14 @@ public struct WebCaptureView: View {
                         ProgressView()
                             .controlSize(.small)
                             .tint(.white)
-                        Text(captureStatusHint.isEmpty ? "渲染中..." : captureStatusHint)
+                        Text(captureStatusHint.isEmpty ? AppL10n.t("渲染中...", "Rendering...") : captureStatusHint)
                             .font(.system(size: 13, weight: .bold, design: .rounded))
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
                     } else {
                         Image(systemName: "camera.viewfinder")
                             .font(.system(size: 14, weight: .bold))
-                        Text("截取整页")
+                        Text(AppL10n.t("截取整页", "Capture Full Page"))
                             .font(.system(size: 13, weight: .bold, design: .rounded))
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
@@ -228,11 +228,11 @@ public struct WebCaptureView: View {
                         .foregroundStyle(Color.accentColor)
                         .padding(.top, 28)
                     
-                    Text("输入或粘贴网页链接")
+                    Text(AppL10n.t("输入或粘贴网页链接", "Enter or Paste a Web Link"))
                         .font(.system(.title3, design: .rounded).weight(.bold))
                         .foregroundStyle(.primary)
                     
-                    Text("打开文章、帖子或网页后，可一键生成整页长图")
+                    Text(AppL10n.t("打开文章、帖子或网页后，可一键生成整页长图", "Load any article or webpage, then capture the entire page cleanly"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -245,7 +245,7 @@ public struct WebCaptureView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "doc.on.clipboard")
                             .font(.subheadline.weight(.semibold))
-                        Text("粘贴剪贴板链接并打开")
+                        Text(AppL10n.t("粘贴剪贴板链接并打开", "Paste Link & Open"))
                             .font(.subheadline.weight(.semibold))
                     }
                     .padding(.horizontal, 20)
@@ -259,11 +259,11 @@ public struct WebCaptureView: View {
                 if !recentURLs.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
-                            Text("最近打开")
+                            Text(AppL10n.t("最近打开", "Recent"))
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Button("清空") {
+                            Button(AppL10n.t("清空", "Clear")) {
                                 recentURLs.removeAll()
                                 UserDefaults.standard.removeObject(forKey: "ScrollSnap_RecentWebCaptureURLs")
                             }
@@ -390,7 +390,7 @@ public struct WebCaptureView: View {
     private func captureFullPage() {
         guard !isCapturing else { return }
         isCapturing = true
-        captureStatusHint = "正在生成完整网页长截图..."
+        captureStatusHint = AppL10n.t("正在生成完整网页长截图...", "Capturing full webpage...")
         HapticFeedbackManager.shared.triggerSnap()
         
         // Wait for web fonts & layout ready before capturing to prevent blank elements
@@ -425,7 +425,7 @@ public struct WebCaptureView: View {
                 self.finishWebCapture(image: fallbackImg, data: fallbackData)
             } else {
                 self.isCapturing = false
-                self.captureStatusHint = "截图失败，请刷新页面后重试"
+                self.captureStatusHint = AppL10n.t("截图失败，请刷新页面后重试", "Capture failed. Reload page and try again.")
                 HapticFeedbackManager.shared.triggerWarning()
             }
         }
@@ -522,7 +522,7 @@ public struct WebCaptureView: View {
                 source: .webViewFullPage,
                 presetMode: .webArticle,
                 slices: [item],
-                title: titleClean.isEmpty ? "网页长截图_\(Int(Date().timeIntervalSince1970))" : titleClean
+                title: titleClean.isEmpty ? "\(AppL10n.t("网页长截图", "WebCapture"))_\(Int(Date().timeIntervalSince1970))" : titleClean
             )
             
             HapticFeedbackManager.shared.triggerSuccess()

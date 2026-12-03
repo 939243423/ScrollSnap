@@ -20,19 +20,19 @@ public final class ImageSlicer: Sendable {
         
         public var title: String {
             switch self {
-            case .three: return "3 图"
-            case .four: return "4 图"
-            case .six: return "6 图"
-            case .nine: return "9 图"
+            case .three: return AppL10n.t("3 图", "3 Tiles")
+            case .four: return AppL10n.t("4 图", "4 Tiles")
+            case .six: return AppL10n.t("6 图", "6 Tiles")
+            case .nine: return AppL10n.t("9 图", "9 Tiles")
             }
         }
         
         public var description: String {
             switch self {
-            case .three: return "拆分为 3 张图"
-            case .four: return "拆分为 4 张图"
-            case .six: return "拆分为 6 张图"
-            case .nine: return "拆分为 9 张图"
+            case .three: return AppL10n.t("拆分为 3 张图", "Split into 3 tiles")
+            case .four: return AppL10n.t("拆分为 4 张图", "Split into 4 tiles")
+            case .six: return AppL10n.t("拆分为 6 张图", "Split into 6 tiles")
+            case .nine: return AppL10n.t("拆分为 9 张图", "Split into 9 tiles")
             }
         }
     }

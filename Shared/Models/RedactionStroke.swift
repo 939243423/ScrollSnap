@@ -6,6 +6,13 @@ public enum CanvasInteractionMode: String, CaseIterable, Identifiable, Sendable 
     case browse = "浏览与调整"
     
     public var id: String { rawValue }
+    
+    public var displayTitle: String {
+        switch self {
+        case .draw: return AppL10n.t("绘制", "Draw")
+        case .browse: return AppL10n.t("浏览与调整", "Pan & Select")
+        }
+    }
 }
 
 public enum RedactionShapeMode: String, CaseIterable, Identifiable, Sendable {
@@ -13,6 +20,13 @@ public enum RedactionShapeMode: String, CaseIterable, Identifiable, Sendable {
     case box = "框选"
     
     public var id: String { rawValue }
+    
+    public var displayTitle: String {
+        switch self {
+        case .brush: return AppL10n.t("画笔", "Brush")
+        case .box: return AppL10n.t("框选", "Box")
+        }
+    }
     
     public var iconName: String {
         switch self {
@@ -29,6 +43,14 @@ public enum RedactionBrushType: String, Codable, CaseIterable, Identifiable, Sen
     
     public var id: String { rawValue }
     
+    public var displayTitle: String {
+        switch self {
+        case .frostedGlass: return AppL10n.t("模糊", "Blur")
+        case .pixelateMosaic: return AppL10n.t("马赛克", "Mosaic")
+        case .confidentialInk: return AppL10n.t("涂黑", "Blackout")
+        }
+    }
+    
     public var iconName: String {
         switch self {
         case .frostedGlass: return "drop.fill"
@@ -44,6 +66,14 @@ public enum RedactionStyleChoice: String, CaseIterable, Identifiable, Sendable {
     case blackout = "涂黑"
     
     public var id: String { rawValue }
+    
+    public var displayTitle: String {
+        switch self {
+        case .mosaic: return AppL10n.t("马赛克", "Mosaic")
+        case .blur: return AppL10n.t("模糊", "Blur")
+        case .blackout: return AppL10n.t("涂黑", "Blackout")
+        }
+    }
     
     public var iconName: String {
         switch self {

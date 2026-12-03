@@ -38,10 +38,10 @@ public struct SettingsView: View {
                             )
                             
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(storeKit.isProUser ? (storeKit.currentTier == .lifetimePro ? "已激活永久会员" : "已激活年度会员") : "ScrollSnap 会员")
+                                Text(storeKit.isProUser ? (storeKit.currentTier == .lifetimePro ? AppL10n.t("已激活永久会员", "Lifetime Pro Active") : AppL10n.t("已激活年度会员", "Annual Pro Active")) : "ScrollSnap Pro")
                                     .font(ScrollSnapTheme.FontToken.itemTitle)
                                     .foregroundStyle(.primary)
-                                Text(storeKit.isProUser ? "无限制长截图拼接、打码与切图" : "每日免费 2 次 · \(storeKit.annualPriceText)/年 或 \(storeKit.lifetimePriceText) 永久")
+                                Text(storeKit.isProUser ? AppL10n.t("无限制长截图拼接、打码与切图", "Unlimited stitching, redaction, and exports") : AppL10n.t("每日免费 2 次 · \(storeKit.annualPriceText)/年 或 \(storeKit.lifetimePriceText) 永久", "2 free/day · \(storeKit.annualPriceText)/yr or \(storeKit.lifetimePriceText) lifetime"))
                                     .font(ScrollSnapTheme.FontToken.captionHint)
                                     .foregroundStyle(.secondary)
                             }
@@ -56,13 +56,13 @@ public struct SettingsView: View {
                 }
                 
                 // Rating & Community Growth (App Store Ranking Driver)
-                Section("支持与互动") {
+                Section(AppL10n.t("支持与互动", "Support & Feedback")) {
                     Button {
                         storeReview.openAppStoreReviewPage()
                     } label: {
                         HStack {
                             Label {
-                                Text("在 App Store 给予五星好评")
+                                Text(AppL10n.t("在 App Store 给予五星好评", "Rate on the App Store"))
                                     .foregroundStyle(.primary)
                             } icon: {
                                 Image(systemName: "star.fill")
@@ -80,7 +80,7 @@ public struct SettingsView: View {
                     } label: {
                         HStack {
                             Label {
-                                Text("建议与问题反馈")
+                                Text(AppL10n.t("建议与问题反馈", "Send Feedback"))
                                     .foregroundStyle(.primary)
                             } icon: {
                                 Image(systemName: "envelope.fill")
@@ -98,7 +98,7 @@ public struct SettingsView: View {
                     } label: {
                         HStack {
                             Label {
-                                Text("推荐 ScrollSnap 给朋友")
+                                Text(AppL10n.t("推荐 ScrollSnap 给朋友", "Share ScrollSnap"))
                                     .foregroundStyle(.primary)
                             } icon: {
                                 Image(systemName: "square.and.arrow.up")
@@ -113,13 +113,13 @@ public struct SettingsView: View {
                 }
                 
                 // Version & Highlights Section
-                Section("版本信息") {
+                Section(AppL10n.t("版本信息", "About")) {
                     Button {
                         isShowingWhatsNew = true
                     } label: {
                         HStack {
                             Label {
-                                Text("新功能介绍")
+                                Text(AppL10n.t("新功能介绍", "What's New"))
                                     .foregroundStyle(.primary)
                             } icon: {
                                 Image(systemName: "newspaper.fill")
@@ -134,7 +134,7 @@ public struct SettingsView: View {
                     
                     HStack {
                         Label {
-                            Text("当前版本")
+                            Text(AppL10n.t("当前版本", "Version"))
                                 .foregroundStyle(.primary)
                         } icon: {
                             Image(systemName: "info.circle")
@@ -148,7 +148,7 @@ public struct SettingsView: View {
                 }
                 
                 // Export & Haptic Preferences
-                Section("导出与交互偏好") {
+                Section(AppL10n.t("导出与交互偏好", "Preferences")) {
                     if storeKit.isProUser {
                         Toggle(isOn: Binding(
                             get: { !isWatermarkEnabled },
@@ -158,9 +158,9 @@ public struct SettingsView: View {
                             }
                         )) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("去除导出水印")
+                                Text(AppL10n.t("去除导出水印", "Remove Export Watermark"))
                                     .font(.body)
-                                Text("导出的长截图干净无底部签名")
+                                Text(AppL10n.t("导出的长截图干净无底部签名", "Keep exported long screenshots free of footer signature"))
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
@@ -172,7 +172,7 @@ public struct SettingsView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
-                                        Text("去除导出水印")
+                                        Text(AppL10n.t("去除导出水印", "Remove Export Watermark"))
                                             .font(.body)
                                             .foregroundStyle(.primary)
                                         Text("PRO")
@@ -183,7 +183,7 @@ public struct SettingsView: View {
                                             .foregroundStyle(Color.accentColor)
                                             .clipShape(Capsule())
                                     }
-                                    Text("当前为免费版，长图底部附带极简签名 · 升级可去除")
+                                    Text(AppL10n.t("当前为免费版，长图底部附带极简签名 · 升级可去除", "Free exports include a small footer signature · Upgrade to remove"))
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
                                 }
@@ -197,9 +197,9 @@ public struct SettingsView: View {
                     
                     Toggle(isOn: $isSoundEnabled) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("按键与操作音效")
+                            Text(AppL10n.t("按键与操作音效", "Sound Effects"))
                                 .font(.body)
-                            Text("转动微调滚轮与保存图片时播放声音")
+                            Text(AppL10n.t("转动微调滚轮与保存图片时播放声音", "Play subtle audio feedback when tuning seams or saving"))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
@@ -210,9 +210,9 @@ public struct SettingsView: View {
                 }
                 
                 // Cache & Storage Section
-                Section("存储与缓存") {
+                Section(AppL10n.t("存储与缓存", "Storage")) {
                     HStack {
-                        Text("临时制作缓存")
+                        Text(AppL10n.t("临时制作缓存", "Temporary Cache"))
                         Spacer()
                         Text(formatBytes(temporaryCacheBytes))
                             .font(.subheadline.monospacedDigit())
@@ -220,19 +220,19 @@ public struct SettingsView: View {
                     }
                     
                     HStack {
-                        Text("最近保存记录")
+                        Text(AppL10n.t("最近保存记录", "Recent History"))
                         Spacer()
                         Text(formatBytes(recentSavesBytes))
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
                     
-                    Button("清理临时缓存", role: .destructive) {
+                    Button(AppL10n.t("清理临时缓存", "Clear Temporary Cache"), role: .destructive) {
                         clearTemporaryCache()
                     }
                     
                     if recentSavesBytes > 0 {
-                        Button("清空最近保存历史", role: .destructive) {
+                        Button(AppL10n.t("清空最近保存历史", "Clear Recent History"), role: .destructive) {
                             isShowingClearRecentAlert = true
                         }
                     }
@@ -240,16 +240,16 @@ public struct SettingsView: View {
                 
                 #if DEBUG
                 // Developer Debug Tools
-                Section("开发测试与调试 (Debug)") {
+                Section(AppL10n.t("开发测试与调试 (Debug)", "Developer Tools (Debug)")) {
                     HStack {
-                        Text("当前会员状态")
+                        Text(AppL10n.t("当前会员状态", "Current Plan"))
                         Spacer()
-                        Text(storeKit.isProUser ? "\(storeKit.currentTier.title) (已激活)" : "免费版 (未激活)")
+                        Text(storeKit.isProUser ? AppL10n.t("\(storeKit.currentTier.title) (已激活)", "\(storeKit.currentTier.title) (Active)") : AppL10n.t("免费版 (未激活)", "Free Tier"))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(storeKit.isProUser ? .green : .secondary)
                     }
                     
-                    Button(storeKit.isProUser ? "模拟切换为免费版 (未购买)" : "一键模拟购买 PRO 会员 (本地解锁)") {
+                    Button(storeKit.isProUser ? AppL10n.t("模拟切换为免费版 (未购买)", "Switch to Free Tier (Debug)") : AppL10n.t("一键模拟购买 PRO 会员 (本地解锁)", "Simulate Pro Unlock (Debug)")) {
                         storeKit.toggleDebugProStatus()
                         isWatermarkEnabled = ExportWatermarkManager.shared.isWatermarkEnabled
                         quotaManager.refreshQuota()
@@ -257,14 +257,14 @@ public struct SettingsView: View {
                     }
                     
                     HStack {
-                        Text("今日免费拼图配额")
+                        Text(AppL10n.t("今日免费拼图配额", "Daily Free Quota"))
                         Spacer()
-                        Text("\(quotaManager.remainingDailyFreeStitches) / \(QuotaManager.defaultDailyLimit) 次")
+                        Text(AppL10n.t("\(quotaManager.remainingDailyFreeStitches) / \(QuotaManager.defaultDailyLimit) 次", "\(quotaManager.remainingDailyFreeStitches) / \(QuotaManager.defaultDailyLimit) left"))
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
                     
-                    Button("重置免费拼图额度为满额") {
+                    Button(AppL10n.t("重置免费拼图额度为满额", "Reset Daily Quota")) {
                         quotaManager.resetQuotaForTesting()
                         HapticFeedbackManager.shared.triggerSuccess()
                     }
@@ -272,29 +272,29 @@ public struct SettingsView: View {
                 #endif
                 
                 // Privacy & Architecture
-                Section("隐私与安全") {
+                Section(AppL10n.t("隐私与安全", "Privacy")) {
                     HStack {
-                        Text("离线处理")
+                        Text(AppL10n.t("离线处理", "Offline Processing"))
                         Spacer()
-                        Text("100% 本地运算")
+                        Text(AppL10n.t("100% 本地运算", "100% On-Device"))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                     
                     HStack {
-                        Text("数据收集")
+                        Text(AppL10n.t("数据收集", "Data Collection"))
                         Spacer()
-                        Text("无任何上传")
+                        Text(AppL10n.t("无任何上传", "None"))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                 }
                 
                 // Legal Section
-                Section("条款与政策") {
+                Section(AppL10n.t("条款与政策", "Legal")) {
                     Link(destination: URL(string: "https://939243423.github.io/protocol__ScrollSnap/privacy.html")!) {
                         HStack {
-                            Text("隐私政策 (Privacy Policy)")
+                            Text(AppL10n.t("隐私政策", "Privacy Policy"))
                                 .foregroundStyle(.primary)
                             Spacer()
                             Image(systemName: "arrow.up.right")
@@ -305,7 +305,7 @@ public struct SettingsView: View {
                     
                     Link(destination: URL(string: "https://939243423.github.io/protocol__ScrollSnap/terms.html")!) {
                         HStack {
-                            Text("用户服务协议与 EULA (Terms)")
+                            Text(AppL10n.t("用户服务协议与 EULA", "Terms of Service & EULA"))
                                 .foregroundStyle(.primary)
                             Spacer()
                             Image(systemName: "arrow.up.right")
@@ -316,7 +316,7 @@ public struct SettingsView: View {
                     
                     Link(destination: URL(string: "https://939243423.github.io/protocol__ScrollSnap/")!) {
                         HStack {
-                            Text("合规与政策中心")
+                            Text(AppL10n.t("合规与政策中心", "Legal & Compliance"))
                                 .foregroundStyle(.primary)
                             Spacer()
                             Image(systemName: "arrow.up.right")
@@ -326,11 +326,11 @@ public struct SettingsView: View {
                     }
                 }
             }
-            .navigationTitle("设置")
+            .navigationTitle(AppL10n.t("设置", "Settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") {
+                    Button(AppL10n.t("完成", "Done")) {
                         dismiss()
                     }
                 }
@@ -341,18 +341,18 @@ public struct SettingsView: View {
             .sheet(isPresented: $isShowingWhatsNew) {
                 WhatsNewSheetView()
             }
-            .alert("清空最近保存历史", isPresented: $isShowingClearRecentAlert) {
-                Button("清空", role: .destructive) {
+            .alert(AppL10n.t("清空最近保存历史", "Clear Recent History"), isPresented: $isShowingClearRecentAlert) {
+                Button(AppL10n.t("清空", "Clear"), role: .destructive) {
                     clearRecentSaves()
                 }
-                Button("取消", role: .cancel) {}
+                Button(AppL10n.t("取消", "Cancel"), role: .cancel) {}
             } message: {
-                Text("清空后将从首页移除最近保存的长图快捷预览，不会影响系统相册中已保存的照片。")
+                Text(AppL10n.t("清空后将从首页移除最近保存的长图快捷预览，不会影响系统相册中已保存的照片。", "This only removes quick previews from the app home screen. Photos saved in your library won't be deleted."))
             }
             .sheet(isPresented: $isShowingShareAppSheet) {
                 #if canImport(UIKit)
                 if let shareURL = URL(string: "https://apps.apple.com/app/id\(StoreReviewManager.appStoreAppId)") {
-                    ShareSheetView(activityItems: ["推荐一款好用的长截图应用 ScrollSnap：", shareURL])
+                    ShareSheetView(activityItems: [AppL10n.t("推荐一款好用的长截图应用 ScrollSnap：", "Check out ScrollSnap for stitching long screenshots on iPhone:"), shareURL])
                 }
                 #endif
             }

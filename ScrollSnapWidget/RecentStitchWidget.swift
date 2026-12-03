@@ -11,7 +11,7 @@ public struct RecentStitchEntry: TimelineEntry {
 
 public struct RecentStitchProvider: TimelineProvider {
     public func placeholder(in context: Context) -> RecentStitchEntry {
-        RecentStitchEntry(date: Date(), latestStitchTitle: "长截图预览", sliceCount: 6, thumbnailPath: nil)
+        RecentStitchEntry(date: Date(), latestStitchTitle: AppL10n.t("长截图预览", "Long Screenshot Preview"), sliceCount: 6, thumbnailPath: nil)
     }
     
     public func getSnapshot(in context: Context, completion: @escaping (RecentStitchEntry) -> Void) {
@@ -36,7 +36,7 @@ public struct RecentStitchProvider: TimelineProvider {
                 thumbnailPath: latest.path
             )
         }
-        return RecentStitchEntry(date: Date(), latestStitchTitle: "暂无长截图", sliceCount: 0, thumbnailPath: nil)
+        return RecentStitchEntry(date: Date(), latestStitchTitle: AppL10n.t("暂无长截图", "No Long Screenshots"), sliceCount: 0, thumbnailPath: nil)
     }
 }
 
@@ -51,7 +51,7 @@ public struct RecentStitchWidgetView: View {
                     .foregroundStyle(.tint)
                     .font(.subheadline)
                 
-                Text("最新长截图")
+                Text(AppL10n.t("最新长截图", "Latest Stitch"))
                     .font(.system(.caption, design: .rounded).weight(.semibold))
                     .foregroundStyle(.secondary)
                 
@@ -74,7 +74,7 @@ public struct RecentStitchWidgetView: View {
                         .fill(Color(uiColor: .tertiarySystemFill))
                         .frame(maxHeight: 70)
                     
-                    Text("无最近截图")
+                    Text(AppL10n.t("无最近截图", "No recent stitches"))
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }
@@ -85,7 +85,7 @@ public struct RecentStitchWidgetView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "doc.on.doc.fill")
                             .font(.system(size: 11))
-                        Text("复制")
+                        Text(AppL10n.t("复制", "Copy"))
                             .font(.system(size: 12, weight: .medium, design: .rounded))
                     }
                     .frame(maxWidth: .infinity)
@@ -112,8 +112,8 @@ public struct RecentStitchWidget: Widget {
         StaticConfiguration(kind: kind, provider: RecentStitchProvider()) { entry in
             RecentStitchWidgetView(entry: entry)
         }
-        .configurationDisplayName("最新长截图")
-        .description("快速查看或复制最近拼接的长截图。")
+        .configurationDisplayName(LocalizedStringKey(AppL10n.t("最新长截图", "Latest Stitch")))
+        .description(LocalizedStringKey(AppL10n.t("快速查看或复制最近拼接的长截图。", "Quickly view or copy your latest stitched long screenshot.")))
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

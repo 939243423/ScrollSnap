@@ -7,6 +7,12 @@ public enum ComparisonTabMode: String, CaseIterable, Identifiable {
     case splitCurtain = "滑动对比"
     case swipeGallery = "逐张浏览"
     public var id: String { rawValue }
+    public var displayTitle: String {
+        switch self {
+        case .splitCurtain: return AppL10n.t("滑动对比", "Compare")
+        case .swipeGallery: return AppL10n.t("逐张浏览", "Originals")
+        }
+    }
 }
 
 /// 拼图对比与逐张原图画廊视图 (Before/After Comparison & Slice Gallery)
@@ -45,11 +51,11 @@ public struct BeforeAfterComparisonView: View {
                     swipeGalleryView
                 }
             }
-            .navigationTitle(tabMode == .splitCurtain ? "拼图前后对比" : "逐张浏览原图")
+            .navigationTitle(tabMode == .splitCurtain ? AppL10n.t("拼图前后对比", "Before & After") : AppL10n.t("逐张浏览原图", "Original Slices"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("完成") {
+                    Button(AppL10n.t("完成", "Done")) {
                         dismiss()
                     }
                     .font(.body.weight(.semibold))
@@ -57,9 +63,9 @@ public struct BeforeAfterComparisonView: View {
                 
                 if !loadedSliceImages.isEmpty {
                     ToolbarItem(placement: .principal) {
-                        Picker("对比模式", selection: $tabMode) {
+                        Picker(AppL10n.t("对比模式", "Mode"), selection: $tabMode) {
                             ForEach(ComparisonTabMode.allCases) { mode in
-                                Text(mode.rawValue).tag(mode)
+                                Text(mode.displayTitle).tag(mode)
                             }
                         }
                         .pickerStyle(.segmented)
@@ -107,8 +113,8 @@ public struct BeforeAfterComparisonView: View {
                             .frame(width: size.width, height: displayH, alignment: .top)
                     } else {
                         placeholderView(
-                            title: "拼接长图",
-                            subtitle: "自动去除重合部分",
+                            title: AppL10n.t("拼接长图", "Stitched"),
+                            subtitle: AppL10n.t("自动去除重合部分", "Overlaps removed"),
                             color: Color.accentColor
                         )
                         .frame(width: size.width, height: displayH)
@@ -123,8 +129,8 @@ public struct BeforeAfterComparisonView: View {
                                 .frame(width: size.width, height: displayH, alignment: .top)
                         } else {
                             placeholderView(
-                                title: "原始截图",
-                                subtitle: "包含重叠部分",
+                                title: AppL10n.t("原始截图", "Originals"),
+                                subtitle: AppL10n.t("包含重叠部分", "With overlaps"),
                                 color: .secondary
                             )
                             .frame(width: size.width, height: displayH)
@@ -162,8 +168,8 @@ public struct BeforeAfterComparisonView: View {
                     .scaleEffect(isDragging ? 1.15 : 1.0)
                     .animation(.spring(response: 0.2, dampingFraction: 0.7), value: isDragging)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("对比滑块")
-                    .accessibilityValue("左侧原图显示 \(Int(splitRatio * 100))%，右侧拼接图显示 \(Int((1 - splitRatio) * 100))%")
+                    .accessibilityLabel(AppL10n.t("对比滑块", "Comparison Slider"))
+                    .accessibilityValue(AppL10n.t("左侧原图显示 \(Int(splitRatio * 100))%，右侧拼接图显示 \(Int((1 - splitRatio) * 100))%", "Originals \(Int(splitRatio * 100))%, Stitched \(Int((1 - splitRatio) * 100))%"))
                 }
                 .frame(width: size.width, height: displayH)
             }
@@ -190,7 +196,7 @@ public struct BeforeAfterComparisonView: View {
             HStack {
                 HStack(spacing: 4) {
                     Circle().fill(Color.secondary).frame(width: 6, height: 6)
-                    Text("左：原始截图")
+                    Text(AppL10n.t("左：原始截图", "Left: Originals"))
                 }
                 Spacer()
                 Button {
@@ -202,7 +208,7 @@ public struct BeforeAfterComparisonView: View {
                     HStack(spacing: 3) {
                         Image(systemName: isFullWidthScrollable ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                             .font(.system(size: 9, weight: .bold))
-                        Text(isFullWidthScrollable ? "整图适屏" : "清晰阅读")
+                        Text(isFullWidthScrollable ? AppL10n.t("整图适屏", "Fit Screen") : AppL10n.t("清晰阅读", "Full Width"))
                             .font(.system(size: 10, weight: .bold))
                     }
                     .padding(.horizontal, 8)
@@ -214,7 +220,7 @@ public struct BeforeAfterComparisonView: View {
                 Spacer()
                 HStack(spacing: 4) {
                     Circle().fill(Color.accentColor).frame(width: 6, height: 6)
-                    Text("右：拼接长图")
+                    Text(AppL10n.t("右：拼接长图", "Right: Stitched"))
                 }
             }
             .font(.caption2.bold())
@@ -242,7 +248,7 @@ public struct BeforeAfterComparisonView: View {
             HStack(spacing: 6) {
                 Image(systemName: "photo.on.rectangle.angled")
                     .font(.caption2)
-                Text("第 \(currentSliceIndex + 1) / \(loadedSliceImages.count) 张 · 双击放大或左右滑动")
+                Text(AppL10n.t("第 \(currentSliceIndex + 1) / \(loadedSliceImages.count) 张 · 双击放大或左右滑动", "\(currentSliceIndex + 1) / \(loadedSliceImages.count) · Double-tap to zoom or swipe"))
                     .font(.caption2.weight(.medium))
             }
             .foregroundStyle(.white.opacity(0.9))

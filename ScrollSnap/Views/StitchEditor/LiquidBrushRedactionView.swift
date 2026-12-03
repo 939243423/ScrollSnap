@@ -48,7 +48,7 @@ public struct LiquidBrushRedactionView: View {
                     } label: {
                         HStack(spacing: 3) {
                             Image(systemName: "pencil.tip.crop.circle")
-                            Text("遮挡")
+                            Text(AppL10n.t("遮挡", "Redact"))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
                         }
@@ -71,7 +71,7 @@ public struct LiquidBrushRedactionView: View {
                     } label: {
                         HStack(spacing: 3) {
                             Image(systemName: "hand.draw")
-                            Text("选择")
+                            Text(AppL10n.t("选择", "Select"))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
                         }
@@ -105,7 +105,7 @@ public struct LiquidBrushRedactionView: View {
                             } else {
                                 Image(systemName: "shield.checkerboard")
                             }
-                            Text("自动打码")
+                            Text(AppL10n.t("自动打码", "Auto Redact"))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
                         }
@@ -141,13 +141,13 @@ public struct LiquidBrushRedactionView: View {
                 }
                 .disabled(totalRedactionsCount == 0)
                 .buttonStyle(ScrollSnapButtonStyle.bouncy)
-                .alert("清除所有遮挡？", isPresented: $isShowingClearAlert) {
-                    Button("清除", role: .destructive) {
+                .alert(AppL10n.t("清除所有遮挡？", "Clear All Redactions?"), isPresented: $isShowingClearAlert) {
+                    Button(AppL10n.t("清除", "Clear"), role: .destructive) {
                         handleClearAll()
                     }
-                    Button("取消", role: .cancel) {}
+                    Button(AppL10n.t("取消", "Cancel"), role: .cancel) {}
                 } message: {
-                    Text("此操作将移除当前长图中的所有马赛克、模糊与涂黑遮挡。")
+                    Text(AppL10n.t("此操作将移除当前长图中的所有马赛克、模糊与涂黑遮挡。", "This removes all mosaic, blur, and blackout regions from this image."))
                 }
             }
             .padding(.horizontal, 2)
@@ -169,7 +169,7 @@ public struct LiquidBrushRedactionView: View {
                             HStack(spacing: 3) {
                                 Image(systemName: mode.iconName)
                                     .font(.system(size: 11))
-                                Text(mode.rawValue)
+                                Text(mode.displayTitle)
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
                             }
@@ -198,7 +198,7 @@ public struct LiquidBrushRedactionView: View {
                             HStack(spacing: 2) {
                                 Image(systemName: style.iconName)
                                     .font(.system(size: 10))
-                                Text(style.rawValue)
+                                Text(style.displayTitle)
                                     .font(.system(size: 11, weight: styleChoice == style ? .bold : .medium))
                                     .lineLimit(1)
                                     .fixedSize(horizontal: true, vertical: false)
@@ -217,7 +217,7 @@ public struct LiquidBrushRedactionView: View {
             
             // Row 3: Brush/Box Thickness Selector & Count
             HStack(spacing: 10) {
-                Text("粗细")
+                Text(AppL10n.t("粗细", "Size"))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -243,7 +243,7 @@ public struct LiquidBrushRedactionView: View {
                 Spacer()
                 
                 if totalRedactionsCount > 0 {
-                    Text("已遮挡 \(totalRedactionsCount) 处")
+                    Text(AppL10n.t("已遮挡 \(totalRedactionsCount) 处", "\(totalRedactionsCount) redacted"))
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

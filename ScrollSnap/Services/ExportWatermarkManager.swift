@@ -78,7 +78,7 @@ public final class ExportWatermarkManager {
                 .paragraphStyle: paragraphStyle
             ]
             
-            let watermarkText = "由 ScrollSnap 拼接"
+            let watermarkText = AppL10n.t("由 ScrollSnap 拼接", "Stitched with ScrollSnap")
             let textRect = CGRect(x: 0, y: originalHeight + 18, width: originalWidth, height: 20)
             (watermarkText as NSString).draw(in: textRect, withAttributes: attributes)
         }

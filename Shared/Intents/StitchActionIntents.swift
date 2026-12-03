@@ -13,8 +13,8 @@ import WidgetKit
 // MARK: - 1. 快捷复制最新长截图
 
 public struct CopyRecentStitchIntent: AppIntent {
-    public static var title: LocalizedStringResource = "复制最新长截图"
-    public static var description = IntentDescription("直接复制最新拼接的长截图至系统剪贴板")
+    public static var title: LocalizedStringResource = "Copy Latest Long Screenshot"
+    public static var description = IntentDescription("Copies the most recently stitched long screenshot to the clipboard")
     
     public init() {}
     
@@ -30,19 +30,19 @@ public struct CopyRecentStitchIntent: AppIntent {
             #if canImport(WidgetKit)
             WidgetCenter.shared.reloadTimelines(ofKind: "RecentStitchWidget")
             #endif
-            return .result(value: "已复制最新长截图")
+            return .result(value: AppL10n.t("已复制最新长截图", "Copied latest long screenshot"))
         }
         #endif
         
-        return .result(value: "未找到历史长截图")
+        return .result(value: AppL10n.t("未找到历史长截图", "No recent long screenshots found"))
     }
 }
 
 // MARK: - 2. 拼接最近连续截屏 (支持操作按钮 Action Button & 轻点背面 Back Tap)
 
 public struct QuickStitchRecentScreenshotsIntent: AppIntent {
-    public static var title: LocalizedStringResource = "拼接最近截图并复制"
-    public static var description = IntentDescription("扫描 5 分钟内的连续截图，拼接成长图并存入相册与剪贴板")
+    public static var title: LocalizedStringResource = "Stitch Recent Screenshots & Copy"
+    public static var description = IntentDescription("Finds screenshots taken within the last 5 minutes, stitches them, and saves to Photos and Clipboard")
     
     public static var openAppWhenRun: Bool = false
     
@@ -75,7 +75,7 @@ public struct QuickStitchRecentScreenshotsIntent: AppIntent {
             }
             SharedStore.shared.resetActiveBroadcastSession()
             SharedStore.shared.notifyWidgetReloadDebounced()
-            return .result(dialog: "已拼接 \(broadcastSlices.count) 屏录屏内容，并保存至相册与剪贴板")
+            return .result(dialog: "\(AppL10n.t("已拼接 \(broadcastSlices.count) 屏录屏内容，并保存至相册与剪贴板", "Stitched \(broadcastSlices.count) screen recording frames and saved to Photos and Clipboard"))")
         }
         
         // 2. 扫描相册中 5 分钟内的连续截屏
@@ -91,7 +91,7 @@ public struct QuickStitchRecentScreenshotsIntent: AppIntent {
         
         let assets = PHAsset.fetchAssets(with: fetchOptions)
         guard assets.count >= 2 else {
-            return .result(dialog: "未找到 5 分钟内的连续截图，请先截屏后再试")
+            return .result(dialog: "\(AppL10n.t("未找到 5 分钟内的连续截图，请先截屏后再试", "No recent screenshots found in the last 5 minutes"))")
         }
         
         let importId = UUID()
@@ -115,7 +115,7 @@ public struct QuickStitchRecentScreenshotsIntent: AppIntent {
         }
         
         guard paths.count >= 2 else {
-            return .result(dialog: "读取截图失败，请检查相册访问权限")
+            return .result(dialog: "\(AppL10n.t("读取截图失败，请检查相册访问权限", "Could not read screenshots. Please check Photos access."))")
         }
         
         let session = try await StitchEngine.shared.stitchSlices(
@@ -139,9 +139,9 @@ public struct QuickStitchRecentScreenshotsIntent: AppIntent {
             #endif
         }
         SharedStore.shared.notifyWidgetReloadDebounced()
-        return .result(dialog: "已拼接 \(paths.count) 张截图，并保存至相册与剪贴板")
+        return .result(dialog: "\(AppL10n.t("已拼接 \(paths.count) 张截图，并保存至相册与剪贴板", "Stitched \(paths.count) screenshots and saved to Photos and Clipboard"))")
         #else
-        return .result(dialog: "长截图生成失败")
+        return .result(dialog: "\(AppL10n.t("长截图生成失败", "Failed to create long screenshot"))")
         #endif
     }
 }
@@ -149,8 +149,8 @@ public struct QuickStitchRecentScreenshotsIntent: AppIntent {
 // MARK: - 3. 放弃录屏或重置切片
 
 public struct DiscardActiveSessionIntent: AppIntent {
-    public static var title: LocalizedStringResource = "放弃当前截屏"
-    public static var description = IntentDescription("清空正在录制或暂存的切片草稿")
+    public static var title: LocalizedStringResource = "Discard Active Capture"
+    public static var description = IntentDescription("Clears any pending screen recording frames")
     
     public init() {}
     
@@ -170,20 +170,18 @@ public struct ScrollSnapShortcutsProvider: AppShortcutsProvider {
         AppShortcut(
             intent: QuickStitchRecentScreenshotsIntent(),
             phrases: [
-                "用 \(.applicationName) 拼接长截图",
-                "用 \(.applicationName) 拼合最近截图",
-                "\(.applicationName) 拼合最近长截图"
+                "Stitch screenshots with \(.applicationName)",
+                "Combine recent screenshots with \(.applicationName)"
             ],
-            shortTitle: "拼接长截图",
+            shortTitle: "Stitch Screenshots",
             systemImageName: "camera.viewfinder"
         )
         AppShortcut(
             intent: CopyRecentStitchIntent(),
             phrases: [
-                "复制 \(.applicationName) 最新长截图",
-                "\(.applicationName) 复制最新长截图"
+                "Copy latest long screenshot from \(.applicationName)"
             ],
-            shortTitle: "复制最新长截图",
+            shortTitle: "Copy Long Screenshot",
             systemImageName: "doc.on.doc.fill"
         )
     }

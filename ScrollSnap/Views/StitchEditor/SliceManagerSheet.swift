@@ -19,14 +19,14 @@ public struct SliceManagerSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Text("可调整截图前后顺序或删除多选的重复截图，调整后系统将自动重新对齐接缝。")
+                    Text(AppL10n.t("可调整截图前后顺序或删除多选的重复截图，调整后系统将自动重新对齐接缝。", "Reorder or remove screenshots below. Seams will automatically re-align."))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
                 }
                 
-                Section("截图列表 (共 \(session.slices.count) 张)") {
+                Section(AppL10n.t("截图列表 (共 \(session.slices.count) 张)", "Screenshots (\(session.slices.count))")) {
                     ForEach(Array(session.slices.enumerated()), id: \.element.id) { index, slice in
                         HStack(spacing: 12) {
                             // Thumbnail Preview
@@ -41,18 +41,18 @@ public struct SliceManagerSheet: View {
                             // Slice Metadata
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack(spacing: 6) {
-                                    Text("第 \(index + 1) 张")
+                                    Text(AppL10n.t("第 \(index + 1) 张", "#\(index + 1)"))
                                         .font(.system(size: 14, weight: .bold))
                                     
                                     if index == 0 {
-                                        Text("顶部首图")
+                                        Text(AppL10n.t("顶部首图", "Top"))
                                             .font(.system(size: 10, weight: .semibold))
                                             .padding(.horizontal, 6)
                                             .padding(.vertical, 2)
                                             .background(Color.accentColor.opacity(0.12), in: Capsule())
                                             .foregroundStyle(Color.accentColor)
                                     } else if index == session.slices.count - 1 {
-                                        Text("底部尾图")
+                                        Text(AppL10n.t("底部尾图", "Bottom"))
                                             .font(.system(size: 10, weight: .semibold))
                                             .padding(.horizontal, 6)
                                             .padding(.vertical, 2)
@@ -61,13 +61,13 @@ public struct SliceManagerSheet: View {
                                     }
                                 }
                                 
-                                Text("\(Int(slice.originalWidth)) × \(Int(slice.originalHeight)) 像素")
+                                Text("\(Int(slice.originalWidth)) × \(Int(slice.originalHeight)) px")
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                                 
                                 if index > 0 {
                                     HStack(spacing: 4) {
-                                        Text("重合 \(Int(slice.effectiveOverlap)) 像素")
+                                        Text(AppL10n.t("重合 \(Int(slice.effectiveOverlap)) 像素", "Overlap \(Int(slice.effectiveOverlap)) px"))
                                             .font(.caption2.weight(.medium))
                                             .foregroundStyle(slice.confidence < 0.4 ? Color.orange : Color.secondary)
                                         
@@ -94,7 +94,7 @@ public struct SliceManagerSheet: View {
                                 }
                                 .disabled(index == 0)
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("上移")
+                                .accessibilityLabel(AppL10n.t("上移", "Move Up"))
                                 
                                 Button {
                                     moveSliceDown(from: index)
@@ -106,7 +106,7 @@ public struct SliceManagerSheet: View {
                                 }
                                 .disabled(index == session.slices.count - 1)
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("下移")
+                                .accessibilityLabel(AppL10n.t("下移", "Move Down"))
                                 
                                 Button(role: .destructive) {
                                     itemPendingDeletionIndex = index
@@ -120,7 +120,7 @@ public struct SliceManagerSheet: View {
                                 }
                                 .disabled(session.slices.count <= 2)
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("删除")
+                                .accessibilityLabel(AppL10n.t("删除", "Delete"))
                             }
                         }
                         .padding(.vertical, 4)
@@ -128,28 +128,28 @@ public struct SliceManagerSheet: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("原截图管理")
+            .navigationTitle(AppL10n.t("原截图管理", "Manage Slices"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") {
+                    Button(AppL10n.t("完成", "Done")) {
                         dismiss()
                     }
                     .font(.body.weight(.bold))
                 }
             }
-            .alert("确认删除此截图？", isPresented: $isShowingDeleteAlert) {
-                Button("删除", role: .destructive) {
+            .alert(AppL10n.t("确认删除此截图？", "Remove Screenshot?"), isPresented: $isShowingDeleteAlert) {
+                Button(AppL10n.t("删除", "Remove"), role: .destructive) {
                     if let idx = itemPendingDeletionIndex {
                         deleteSlice(at: idx)
                     }
                     itemPendingDeletionIndex = nil
                 }
-                Button("取消", role: .cancel) {
+                Button(AppL10n.t("取消", "Cancel"), role: .cancel) {
                     itemPendingDeletionIndex = nil
                 }
             } message: {
-                Text("删除后将使用剩余的 \(session.slices.count - 1) 张截图重新自动对齐长图。")
+                Text(AppL10n.t("删除后将使用剩余的 \(session.slices.count - 1) 张截图重新自动对齐长图。", "Remaining \(session.slices.count - 1) screenshots will be re-aligned automatically."))
             }
         }
     }

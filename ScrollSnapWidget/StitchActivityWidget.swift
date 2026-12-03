@@ -38,7 +38,7 @@ public struct StitchActivityWidget: Widget {
                         HStack(spacing: 4) {
                             Text("\(context.state.frameCount)")
                                 .font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit())
-                            Text("屏")
+                            Text(AppL10n.t("屏", "frames"))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
@@ -53,7 +53,7 @@ public struct StitchActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(spacing: 12) {
                         Button(intent: DiscardActiveSessionIntent()) {
-                            Label("放弃", systemImage: "xmark.circle.fill")
+                            Label(AppL10n.t("放弃", "Discard"), systemImage: "xmark.circle.fill")
                                 .font(.caption.weight(.medium))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
@@ -64,7 +64,7 @@ public struct StitchActivityWidget: Widget {
                         
                         Spacer()
                         
-                        Text("录屏结束后打开应用自动拼接")
+                        Text(AppL10n.t("录屏结束后打开应用自动拼接", "Open ScrollSnap when finished to stitch"))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -77,7 +77,7 @@ public struct StitchActivityWidget: Widget {
                     .foregroundStyle(Color.accentColor)
                     .font(.caption)
             } compactTrailing: {
-                Text("\(context.state.frameCount)屏")
+                Text(AppL10n.t("\(context.state.frameCount)屏", "\(context.state.frameCount)"))
                     .font(.caption2.monospacedDigit().weight(.semibold))
                     .foregroundStyle(.primary)
             } minimal: {
@@ -121,7 +121,7 @@ private struct LockScreenActivityView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text("\(context.state.frameCount)")
                         .font(.system(.title2, design: .rounded).weight(.bold).monospacedDigit())
-                    Text("屏")
+                    Text(AppL10n.t("屏", "frames"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }

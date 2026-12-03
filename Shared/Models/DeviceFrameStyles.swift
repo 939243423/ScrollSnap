@@ -11,12 +11,21 @@ public enum DeviceFrameFinish: String, CaseIterable, Identifiable, Codable {
     
     public var id: String { rawValue }
     
+    public var displayTitle: String {
+        switch self {
+        case .desertTitanium: return AppL10n.t("沙漠钛金属", "Desert Titanium")
+        case .naturalTitanium: return AppL10n.t("原色钛金属", "Natural Titanium")
+        case .spaceBlack: return AppL10n.t("深空黑钛", "Black Titanium")
+        case .silverWhite: return AppL10n.t("银白钛金属", "White Titanium")
+        }
+    }
+    
     public var shortName: String {
         switch self {
-        case .desertTitanium: return "沙漠钛"
-        case .naturalTitanium: return "原色钛"
-        case .spaceBlack: return "深空黑"
-        case .silverWhite: return "银白色"
+        case .desertTitanium: return AppL10n.t("沙漠钛", "Desert")
+        case .naturalTitanium: return AppL10n.t("原色钛", "Natural")
+        case .spaceBlack: return AppL10n.t("深空黑", "Black")
+        case .silverWhite: return AppL10n.t("银白色", "White")
         }
     }
     
@@ -89,4 +98,14 @@ public enum CanvasBackgroundStyle: String, CaseIterable, Identifiable, Codable {
     case cleanWhite = "纯白色"
     
     public var id: String { rawValue }
+    
+    public var displayTitle: String {
+        switch self {
+        case .transparent: return AppL10n.t("透明背景", "Transparent")
+        case .adaptiveBlur: return AppL10n.t("磨砂玻璃", "Frosted Glass")
+        case .appleGradient: return AppL10n.t("蓝紫渐变", "Gradient")
+        case .studioDark: return AppL10n.t("深灰色", "Dark Gray")
+        case .cleanWhite: return AppL10n.t("纯白色", "Pure White")
+        }
+    }
 }

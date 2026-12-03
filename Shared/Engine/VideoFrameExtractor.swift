@@ -23,7 +23,7 @@ public final class VideoFrameExtractor {
         let duration = CMTimeGetSeconds(asset.duration)
         guard duration > 0.5 else { return [] }
         
-        onDetailedProgress?(0.02, "正在读取录屏信息...")
+        onDetailedProgress?(0.02, AppL10n.t("正在读取录屏信息...", "Reading recording..."))
         
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
@@ -128,7 +128,7 @@ public final class VideoFrameExtractor {
             }
             if idx % progressStride == 0 || idx == totalCandidates - 1 {
                 let ratio = Double(idx + 1) / Double(totalCandidates)
-                onDetailedProgress?(0.04 + 0.56 * ratio, "正在分析录屏节奏 (\(idx + 1)/\(totalCandidates))...")
+                onDetailedProgress?(0.04 + 0.56 * ratio, AppL10n.t("正在分析录屏节奏 (\(idx + 1)/\(totalCandidates))...", "Analyzing scroll frames (\(idx + 1)/\(totalCandidates))..."))
             }
         }
         
@@ -235,7 +235,7 @@ public final class VideoFrameExtractor {
                     keyframes.append(uiImage)
                     onProgress?(index + 1, selectedTimes.count)
                     let extractRatio = Double(index + 1) / Double(selectedTimes.count)
-                    onDetailedProgress?(0.60 + 0.40 * extractRatio, "正在提取高清关键帧 (\(index + 1)/\(selectedTimes.count))...")
+                    onDetailedProgress?(0.60 + 0.40 * extractRatio, AppL10n.t("正在提取高清关键帧 (\(index + 1)/\(selectedTimes.count))...", "Extracting keyframe \(index + 1) of \(selectedTimes.count)..."))
                 }
             }
         }

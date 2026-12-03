@@ -11,6 +11,14 @@ public enum ExportFormat: String, CaseIterable, Identifiable {
     case pdf = "多页可翻页 PDF"
     
     public var id: String { rawValue }
+    
+    public var displayTitle: String {
+        switch self {
+        case .jpeg: return AppL10n.t("高画质 JPEG", "High-Quality JPEG")
+        case .png: return AppL10n.t("无损 PNG", "Lossless PNG")
+        case .pdf: return AppL10n.t("多页可翻页 PDF", "Multi-Page PDF")
+        }
+    }
     public var fileExtension: String {
         switch self {
         case .jpeg: return "jpg"
@@ -266,7 +274,7 @@ public final class TiledImageRenderer {
                     .foregroundColor: UIColor.secondaryLabel,
                     .paragraphStyle: paragraphStyle
                 ]
-                let watermarkText = "由 ScrollSnap 拼接"
+                let watermarkText = AppL10n.t("由 ScrollSnap 拼接", "Stitched with ScrollSnap")
                 let textRect = CGRect(x: 0, y: footerY + 18, width: originalCanvasWidth, height: 20)
                 (watermarkText as NSString).draw(in: textRect, withAttributes: attributes)
             }

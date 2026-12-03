@@ -61,7 +61,7 @@ public final class StitchEngine {
                         }
                     }
                     let loadRatio = Double(loadIdx + 1) / Double(inputCount)
-                    onProgress?(0.02 + 0.22 * loadRatio, "正在读取截图 (\(loadIdx + 1)/\(inputCount))...")
+                    onProgress?(0.02 + 0.22 * loadRatio, AppL10n.t("正在读取截图 (\(loadIdx + 1)/\(inputCount))...", "Loading screenshots (\(loadIdx + 1)/\(inputCount))..."))
                 }
                 
                 guard !loadedSlices.isEmpty else {
@@ -84,7 +84,7 @@ public final class StitchEngine {
                 }
                 
                 if presetMode != .movieSubtitles && presetMode != .horizontalCompare {
-                    onProgress?(0.28, "正在识别固定导航栏与排列顺序...")
+                    onProgress?(0.28, AppL10n.t("正在识别固定导航栏与排列顺序...", "Analyzing layout and order..."))
                 }
                 
                 // Trim leading ReplayKit app-switch / Control Center transition frames before stitching
@@ -147,7 +147,7 @@ public final class StitchEngine {
                 // Only for screen recordings (replayKitBroadcast), filter out completely stationary duplicate pause frames.
                 // Never discard user-selected manual screenshots from photo library!
                 if source == .replayKitBroadcast && (presetMode != .movieSubtitles && presetMode != .horizontalCompare) {
-                    onProgress?(0.36, "正在过滤重复静止画面...")
+                    onProgress?(0.36, AppL10n.t("正在过滤重复静止画面...", "Filtering duplicate frames..."))
                     loadedSlices = Self.filterRedundantFrames(slices: loadedSlices, preparedLookup: getPrepared)
                 }
                 
@@ -187,7 +187,7 @@ public final class StitchEngine {
                     detectedScenario = consensusZone.scenario
                 }
                 
-                onProgress?(0.44, "正在计算高清接缝对齐...")
+                onProgress?(0.44, AppL10n.t("正在计算高清接缝对齐...", "Aligning seams..."))
                 
                 let effectiveScenario: AppLayoutScenario
                 if presetMode == .smartAuto {
@@ -343,7 +343,7 @@ public final class StitchEngine {
                         }
                         let seamDenom = max(1, totalCount - 1)
                         let seamRatio = Double(index) / Double(seamDenom)
-                        onProgress?(0.45 + 0.50 * seamRatio, "正在对齐接缝 (\(index)/\(seamDenom))...")
+                        onProgress?(0.45 + 0.50 * seamRatio, AppL10n.t("正在对齐接缝 (\(index)/\(seamDenom))...", "Aligning seam \(index) of \(seamDenom)..."))
                     }
                     
                     let detectedRedactions: [RedactionRegion] = []
@@ -365,7 +365,7 @@ public final class StitchEngine {
                     items.append(item)
                 }
                 
-                onProgress?(1.0, "拼接完成")
+                onProgress?(1.0, AppL10n.t("拼接完成", "Done"))
                 let session = StitchSession(
                     id: sessionId,
                     createdAt: Date(),

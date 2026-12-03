@@ -36,26 +36,38 @@ public final class WhatsNewManager: ObservableObject {
     public let features: [WhatsNewFeature] = [
         WhatsNewFeature(
             iconName: "photo.stack",
-            title: "聊天记录智能拼接",
-            description: "自动识别微信等聊天页面的导航栏与输入框，保留首尾完整界面，中间对话无缝消除重复。",
+            title: AppL10n.t("聊天记录智能拼接", "Smart Chat Stitching"),
+            description: AppL10n.t(
+                "自动识别微信等聊天页面的导航栏与输入框，保留首尾完整界面，中间对话无缝消除重复。",
+                "Automatically keeps the top header and bottom input bar once while removing repeated bars in chats."
+            ),
             iconColor: .accentColor
         ),
         WhatsNewFeature(
             iconName: "rectangle.split.2x1",
-            title: "智能动态固定区识别",
-            description: "智能识别小红书带视频半屏、微信聊天导航栏与输入框，自动保留首图顶栏与尾图底栏，无损拼接流动内容。",
+            title: AppL10n.t("视频评论与信息流适配", "Video & Comments Support"),
+            description: AppL10n.t(
+                "支持 B 站、YouTube、Ins 等上半屏视频+下半屏评论滚动布局，自动保留首屏视频并连贯拼接评论。",
+                "Handles split-screen video players above scrolling comments in YouTube, Instagram, and social feeds."
+            ),
             iconColor: .accentColor
         ),
         WhatsNewFeature(
             iconName: "arrow.up.and.down",
-            title: "拼图对比与逐张浏览",
-            description: "支持左右拖动滑块对比拼接效果，也可以像画册一样横向逐张滑动浏览原始截图。",
+            title: AppL10n.t("拼图对比与逐张浏览", "Before/After & Seam Tuner"),
+            description: AppL10n.t(
+                "支持左右拖动滑块对比拼接效果，也可以像画册一样横向逐张滑动浏览原始截图。",
+                "Slide to compare before and after stitching, or fine-tune any seam with ghost overlay."
+            ),
             iconColor: .accentColor
         ),
         WhatsNewFeature(
             iconName: "eye.slash",
-            title: "一键打码与隐私保护",
-            description: "本地自动识别手机号与头像，提供模糊、马赛克与涂黑保护隐私，全程无需联网。",
+            title: AppL10n.t("一键打码与隐私保护", "One-Tap Privacy Redaction"),
+            description: AppL10n.t(
+                "本地自动识别手机号与头像，提供模糊、马赛克与涂黑保护隐私，全程无需联网。",
+                "Detect avatars and phone numbers locally with blur, mosaic, or blackout—100% offline."
+            ),
             iconColor: .accentColor
         )
     ]

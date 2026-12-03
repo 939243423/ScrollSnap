@@ -8,6 +8,12 @@ public enum SeamTunerSubTab: String, CaseIterable, Identifiable {
     case cropFixedBars = "切顶底栏"
     
     public var id: String { rawValue }
+    public var displayTitle: String {
+        switch self {
+        case .seamAlignment: return AppL10n.t("调接缝", "Seam")
+        case .cropFixedBars: return AppL10n.t("切顶底栏", "Crop Bars")
+        }
+    }
     public var iconName: String {
         switch self {
         case .seamAlignment: return "arrow.up.and.down"
@@ -145,11 +151,11 @@ public struct TactileSeamDialView: View {
                                 .fill(isLowConf ? Color.orange : (isSelected ? Color.accentColor : Color.secondary.opacity(0.4)))
                                 .frame(width: 6, height: 6)
                             
-                            Text("接缝 \(idx)")
+                            Text(AppL10n.t("接缝 \(idx)", "Seam \(idx)"))
                                 .font(.system(size: 11, weight: isSelected ? .bold : .medium))
                             
                             if isLowConf {
-                                Text("需检查")
+                                Text(AppL10n.t("需检查", "Check"))
                                     .font(.system(size: 9, weight: .semibold))
                                     .foregroundStyle(Color.orange)
                             }
@@ -188,7 +194,7 @@ public struct TactileSeamDialView: View {
                         HStack(spacing: 3) {
                             Image(systemName: tab.iconName)
                                 .font(.system(size: 10.5, weight: .semibold))
-                            Text(tab.rawValue)
+                            Text(tab.displayTitle)
                                 .font(.system(size: 11, weight: activeSubTab == tab ? .bold : .regular))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
@@ -243,7 +249,7 @@ public struct TactileSeamDialView: View {
                     HStack(spacing: 3) {
                         Image(systemName: "rectangle.stack")
                             .font(.system(size: 10.5))
-                        Text("管理")
+                        Text(AppL10n.t("管理", "Manage"))
                             .font(.system(size: 11, weight: .medium))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
@@ -300,15 +306,15 @@ public struct TactileSeamDialView: View {
                     .tint(Color.accentColor)
                     
                     HStack {
-                        Text("拉近接缝")
+                        Text(AppL10n.t("拉近接缝", "Tighter"))
                             .font(.system(size: 9))
                             .foregroundStyle(.tertiary)
                         Spacer()
-                        Text(String(format: "%+.0f 像素", offset))
+                        Text(String(format: AppL10n.t("%+.0f 像素", "%+.0f px"), offset))
                             .font(.system(size: 11, weight: .semibold).monospacedDigit())
                             .foregroundStyle(isAtOptimal ? .secondary : Color.accentColor)
                         Spacer()
-                        Text("推开接缝")
+                        Text(AppL10n.t("推开接缝", "Wider"))
                             .font(.system(size: 9))
                             .foregroundStyle(.tertiary)
                     }
@@ -348,7 +354,7 @@ public struct TactileSeamDialView: View {
                     HStack(spacing: 3) {
                         Image(systemName: isGhostingEnabled ? "square.2.layers.3d.fill" : "square.2.layers.3d")
                             .font(.system(size: 10.5))
-                        Text("重影对齐")
+                        Text(AppL10n.t("重影对齐", "Ghost"))
                             .font(.system(size: 11, weight: isGhostingEnabled ? .bold : .medium))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
@@ -371,7 +377,7 @@ public struct TactileSeamDialView: View {
                         HStack(spacing: 2.5) {
                             Image(systemName: "arrow.clockwise")
                                 .font(.system(size: 10, weight: .bold))
-                            Text("重新识别")
+                            Text(AppL10n.t("重新识别", "Re-Align"))
                                 .font(.system(size: 11, weight: .medium))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
@@ -393,7 +399,7 @@ public struct TactileSeamDialView: View {
                         HStack(spacing: 2.5) {
                             Image(systemName: "link")
                                 .font(.system(size: 10, weight: .bold))
-                            Text("首尾相连")
+                            Text(AppL10n.t("首尾相连", "Join End"))
                                 .font(.system(size: 11, weight: .medium))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
@@ -411,7 +417,7 @@ public struct TactileSeamDialView: View {
                     onSnapToOptimal()
                     HapticFeedbackManager.shared.triggerSnap()
                 } label: {
-                    Text("恢复自动")
+                    Text(AppL10n.t("恢复自动", "Auto"))
                         .font(.system(size: 11, weight: .medium))
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
@@ -435,7 +441,7 @@ public struct TactileSeamDialView: View {
                     Image(systemName: "arrow.up.to.line")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
-                    Text("切除顶栏")
+                    Text(AppL10n.t("切除顶栏", "Top Crop"))
                         .font(.system(size: 12, weight: .medium))
                 }
                 .frame(width: 80, alignment: .leading)
@@ -460,7 +466,7 @@ public struct TactileSeamDialView: View {
                 
                 Spacer()
                 
-                Text("\(Int(topCrop)) 像素")
+                Text("\(Int(topCrop)) px")
                     .font(.system(size: 12, weight: .bold).monospacedDigit())
                     .frame(minWidth: 54)
                 
@@ -491,7 +497,7 @@ public struct TactileSeamDialView: View {
                     Image(systemName: "arrow.down.to.line")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
-                    Text("切除底栏")
+                    Text(AppL10n.t("切除底栏", "Bottom Crop"))
                         .font(.system(size: 12, weight: .medium))
                 }
                 .frame(width: 80, alignment: .leading)
@@ -516,7 +522,7 @@ public struct TactileSeamDialView: View {
                 
                 Spacer()
                 
-                Text("\(Int(bottomCrop)) 像素")
+                Text("\(Int(bottomCrop)) px")
                     .font(.system(size: 12, weight: .bold).monospacedDigit())
                     .frame(minWidth: 54)
                 
@@ -545,7 +551,7 @@ public struct TactileSeamDialView: View {
             HStack(spacing: 6) {
                 // 常见应用快捷预设
                 HStack(spacing: 4) {
-                    Button("聊天") {
+                    Button(AppL10n.t("聊天", "Chat")) {
                         topCrop = 294
                         bottomCrop = 270
                         HapticFeedbackManager.shared.triggerSelection()
@@ -557,7 +563,7 @@ public struct TactileSeamDialView: View {
                     .foregroundStyle((topCrop == 294 && bottomCrop == 270) ? Color.accentColor : Color.primary)
                     .buttonStyle(.plain)
                     
-                    Button("网页") {
+                    Button(AppL10n.t("网页", "Web")) {
                         topCrop = 240
                         bottomCrop = 160
                         HapticFeedbackManager.shared.triggerSelection()
@@ -569,7 +575,7 @@ public struct TactileSeamDialView: View {
                     .foregroundStyle((topCrop == 240 && bottomCrop == 160) ? Color.accentColor : Color.primary)
                     .buttonStyle(.plain)
                     
-                    Button("不切") {
+                    Button(AppL10n.t("不切", "None")) {
                         topCrop = 0
                         bottomCrop = 0
                         HapticFeedbackManager.shared.triggerSelection()
@@ -596,7 +602,7 @@ public struct TactileSeamDialView: View {
                         HStack(spacing: 4) {
                             Image(systemName: showAppliedToast ? "checkmark" : "doc.on.doc")
                                 .font(.system(size: 10, weight: .bold))
-                            Text(showAppliedToast ? "已应用全部" : "应用到全部")
+                            Text(showAppliedToast ? AppL10n.t("已应用全部", "Applied") : AppL10n.t("应用到全部", "Apply All"))
                                 .font(.system(size: 10, weight: .semibold))
                         }
                         .padding(.horizontal, 8)

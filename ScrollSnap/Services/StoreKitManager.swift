@@ -26,11 +26,11 @@ public final class StoreKitManager: ObservableObject {
     }
     
     public var annualPriceText: String {
-        annualProduct?.displayPrice ?? "¥3.00"
+        annualProduct?.displayPrice ?? AppL10n.t("¥3.00", "$0.99")
     }
     
     public var lifetimePriceText: String {
-        lifetimeProduct?.displayPrice ?? "¥18.00"
+        lifetimeProduct?.displayPrice ?? AppL10n.t("¥18.00", "$2.99")
     }
     
     private var transactionListener: Task<Void, Never>?

@@ -36,11 +36,11 @@ public struct SocialGridStageView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "square.grid.3x3.fill")
                         .foregroundStyle(Color.accentColor)
-                    Text("3:4 比例切片")
+                    Text(AppL10n.t("3:4 比例切片", "3:4 Grid Tiles"))
                         .font(.caption.bold())
                 }
                 Spacer()
-                Text("共 \(slices.count) 张")
+                Text(AppL10n.t("共 \(slices.count) 张", "\(slices.count) tiles"))
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
@@ -94,7 +94,7 @@ public struct SocialGridStageView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "arrow.counterclockwise")
-                            Text("重选")
+                            Text(AppL10n.t("重选", "Reset"))
                         }
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
                         .padding(.horizontal, 14)
@@ -117,7 +117,7 @@ public struct SocialGridStageView: View {
                         } else {
                             Image(systemName: "square.and.arrow.down.on.square.fill")
                         }
-                        Text("保存 \(slices.count) 张切片")
+                        Text(AppL10n.t("保存 \(slices.count) 张切片", "Save \(slices.count) Tiles"))
                             .font(.system(size: 13, weight: .bold, design: .rounded))
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
