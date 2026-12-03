@@ -1,5 +1,8 @@
 import Foundation
 import StoreKit
+#if canImport(UIKit)
+import UIKit
+#endif
 
 @MainActor
 public final class StoreKitManager: ObservableObject {
@@ -95,14 +98,19 @@ public final class StoreKitManager: ObservableObject {
             self.currentTier = tier
             return
         }
+        #if DEBUG
         if UserDefaults.standard.bool(forKey: keyLocalProUnlocked) {
             let savedRaw = UserDefaults.standard.string(forKey: keyLocalTier) ?? SubscriptionTier.lifetimePro.rawValue
             self.isProUser = true
             self.currentTier = SubscriptionTier(rawValue: savedRaw) ?? .lifetimePro
-        } else {
-            self.isProUser = false
-            self.currentTier = .freeTier
+            return
         }
+        #else
+        UserDefaults.standard.set(false, forKey: keyLocalProUnlocked)
+        UserDefaults.standard.removeObject(forKey: keyLocalTier)
+        #endif
+        self.isProUser = false
+        self.currentTier = .freeTier
     }
     
     public func fetchProducts() async {
@@ -197,5 +205,22 @@ public final class StoreKitManager: ObservableObject {
         #endif
         try? await AppStore.sync()
         await updatePurchasedStatus()
+    }
+    
+    /// Presents the native App Store Manage Subscriptions sheet, falling back to Apple's subscriptions URL.
+    public func openManageSubscriptions() async {
+        #if canImport(UIKit)
+        if let scene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene {
+            do {
+                try await AppStore.showManageSubscriptions(in: scene)
+                return
+            } catch {
+                // Fall back to Apple ID subscriptions webpage below
+            }
+        }
+        if let url = URL(string: "https://apps.apple.com/account/subscriptions") {
+            await UIApplication.shared.open(url)
+        }
+        #endif
     }
 }

@@ -338,8 +338,12 @@ public struct WebCaptureView: View {
         let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty { return "" }
         if !trimmed.contains(".") && !trimmed.contains("://") {
-            let encoded = trimmed.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? trimmed
-            return "https://www.bing.com/search?q=\(encoded)"
+            var searchComponents = URLComponents()
+            searchComponents.scheme = "https"
+            searchComponents.host = "www.bing.com"
+            searchComponents.path = "/search"
+            searchComponents.queryItems = [URLQueryItem(name: "q", value: trimmed)]
+            return searchComponents.url?.absoluteString ?? "https://www.bing.com"
         }
         var formatted = trimmed
         if !formatted.hasPrefix("http://") && !formatted.hasPrefix("https://") {
@@ -402,13 +406,19 @@ public struct WebCaptureView: View {
             self.webView.createPDF(configuration: pdfConfiguration) { result in
                 switch result {
                 case .success(let pdfData):
-                    if let renderedImage = self.renderPDFDataToImage(pdfData),
-                       let data = renderedImage.jpegData(compressionQuality: 0.92) {
-                        self.finishWebCapture(image: renderedImage, data: data)
-                        return
+                    Task.detached(priority: .userInitiated) {
+                        if let renderedImage = Self.renderPDFDataToImage(pdfData),
+                           let data = renderedImage.jpegData(compressionQuality: 0.92) {
+                            await MainActor.run {
+                                self.finishWebCapture(image: renderedImage, data: data)
+                            }
+                            return
+                        }
+                        await MainActor.run {
+                            // 若 PDF 栅格化失败，走备用快照逻辑
+                            self.fallbackSnapshotCapture()
+                        }
                     }
-                    // 若 PDF 栅格化失败，走备用快照逻辑
-                    self.fallbackSnapshotCapture()
                     
                 case .failure:
                     self.fallbackSnapshotCapture()
@@ -431,7 +441,7 @@ public struct WebCaptureView: View {
         }
     }
     
-    private func renderPDFDataToImage(_ data: Data) -> UIImage? {
+    private nonisolated static func renderPDFDataToImage(_ data: Data) -> UIImage? {
         guard let provider = CGDataProvider(data: data as CFData),
               let document = CGPDFDocument(provider) else {
             return nil

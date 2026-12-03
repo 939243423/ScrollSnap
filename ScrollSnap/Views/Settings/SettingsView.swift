@@ -53,6 +53,28 @@ public struct SettingsView: View {
                                 .foregroundStyle(.tertiary)
                         }
                     }
+                    
+                    if storeKit.currentTier == .annualPro {
+                        Button {
+                            Task {
+                                await storeKit.openManageSubscriptions()
+                            }
+                        } label: {
+                            HStack {
+                                Label {
+                                    Text(AppL10n.t("管理订阅", "Manage Subscription"))
+                                        .foregroundStyle(.primary)
+                                } icon: {
+                                    Image(systemName: "creditcard")
+                                        .foregroundStyle(Color.accentColor)
+                                }
+                                Spacer()
+                                Image(systemName: "arrow.up.right")
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
+                    }
                 }
                 
                 // Rating & Community Growth (App Store Ranking Driver)

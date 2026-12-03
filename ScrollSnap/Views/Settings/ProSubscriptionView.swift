@@ -194,10 +194,21 @@ public struct ProSubscriptionView: View {
                             }
                         }
                         
-                        // Restore Purchases
-                        Button(AppL10n.t("恢复购买", "Restore Purchases")) {
-                            Task {
-                                await storeKit.restorePurchases()
+                        // Restore Purchases & Manage Subscription
+                        HStack(spacing: 18) {
+                            Button(AppL10n.t("恢复购买", "Restore Purchases")) {
+                                Task {
+                                    await storeKit.restorePurchases()
+                                }
+                            }
+                            
+                            if storeKit.currentTier == .annualPro {
+                                Text("·")
+                                Button(AppL10n.t("管理订阅", "Manage Subscription")) {
+                                    Task {
+                                        await storeKit.openManageSubscriptions()
+                                    }
+                                }
                             }
                         }
                         .font(.footnote)
