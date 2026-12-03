@@ -5,19 +5,25 @@ public struct WebCaptureView: View {
     @Environment(\.dismiss) private var dismiss
     public let onCaptured: (StitchSession) -> Void
     
-    @State private var urlInputText: String = "https://apple.com"
+    @State private var urlInputText: String = ""
     @State private var isLoading: Bool = false
+    @State private var hasLoadedPage: Bool = false
     @State private var estimatedProgress: Double = 0.0
     @State private var canGoBack: Bool = false
     @State private var canGoForward: Bool = false
     @State private var pageTitle: String = "网页长截图"
     @State private var isCapturing: Bool = false
     @State private var captureStatusHint: String = ""
+    @State private var recentURLs: [String] = UserDefaults.standard.stringArray(forKey: "ScrollSnap_RecentWebCaptureURLs") ?? []
+    @FocusState private var isURLFieldFocused: Bool
+    
+    private let initialURL: URL?
     
     // Internal WebKit webView holder
     @State private var webView = WKWebView()
     
     public init(initialURL: URL? = nil, onCaptured: @escaping (StitchSession) -> Void) {
+        self.initialURL = initialURL
         if let initial = initialURL {
             self._urlInputText = State(initialValue: initial.absoluteString)
         }
@@ -43,22 +49,26 @@ public struct WebCaptureView: View {
                     Divider()
                 }
                 
-                // Native WebKit Viewport
+                // Native WebKit Viewport (or clean start view until user opens/pastes a URL)
                 ZStack(alignment: .bottom) {
-                    NativeWebViewRepresentable(
-                        webView: webView,
-                        isLoading: $isLoading,
-                        progress: $estimatedProgress,
-                        canGoBack: $canGoBack,
-                        canGoForward: $canGoForward,
-                        pageTitle: $pageTitle
-                    )
+                    if hasLoadedPage || isLoading {
+                        NativeWebViewRepresentable(
+                            webView: webView,
+                            isLoading: $isLoading,
+                            progress: $estimatedProgress,
+                            canGoBack: $canGoBack,
+                            canGoForward: $canGoForward,
+                            pageTitle: $pageTitle
+                        )
+                    } else {
+                        webCaptureStartPlaceholder
+                    }
                     
                     // Floating Bottom Navigation & Capture Dock
                     bottomFloatingDock
                 }
             }
-            .navigationTitle(pageTitle.isEmpty ? "网页长截图" : pageTitle)
+            .navigationTitle(hasLoadedPage && !pageTitle.isEmpty ? pageTitle : "网页长截图")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -69,7 +79,13 @@ public struct WebCaptureView: View {
                 }
             }
             .onAppear {
-                loadURL(urlString: urlInputText)
+                if let initial = initialURL {
+                    loadURL(urlString: initial.absoluteString)
+                } else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        isURLFieldFocused = true
+                    }
+                }
             }
         }
     }
@@ -82,10 +98,12 @@ public struct WebCaptureView: View {
                 .font(.system(size: 14))
                 .foregroundStyle(.secondary)
             
-            TextField("输入或粘贴网址...", text: $urlInputText)
+            TextField("输入或粘贴网页地址...", text: $urlInputText)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .submitLabel(.go)
+                .focused($isURLFieldFocused)
                 .font(.system(size: 15))
                 .onSubmit {
                     loadURL(urlString: urlInputText)
@@ -190,7 +208,8 @@ public struct WebCaptureView: View {
                 .clipShape(Capsule())
                 .shadow(color: ScrollSnapTheme.Colors.brandAccent.opacity(0.28), radius: 8, y: 3)
             }
-            .disabled(isCapturing || isLoading)
+            .disabled(isCapturing || isLoading || !hasLoadedPage)
+            .opacity(hasLoadedPage ? 1.0 : 0.45)
             .buttonStyle(ScrollSnapButtonStyle.bouncy)
         }
         .padding(.horizontal, 18)
@@ -198,6 +217,94 @@ public struct WebCaptureView: View {
         .liquidGlassPill()
         .padding(.horizontal, 16)
         .padding(.bottom, 16)
+    }
+    
+    private var webCaptureStartPlaceholder: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                VStack(spacing: 10) {
+                    Image(systemName: "safari")
+                        .font(.system(size: 40, weight: .light))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.top, 28)
+                    
+                    Text("输入或粘贴网页链接")
+                        .font(.system(.title3, design: .rounded).weight(.bold))
+                        .foregroundStyle(.primary)
+                    
+                    Text("打开文章、帖子或网页后，可一键生成整页长图")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, 24)
+                
+                Button {
+                    pasteFromClipboard()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "doc.on.clipboard")
+                            .font(.subheadline.weight(.semibold))
+                        Text("粘贴剪贴板链接并打开")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 11)
+                    .background(Color.accentColor.opacity(0.12))
+                    .foregroundStyle(Color.accentColor)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                
+                if !recentURLs.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("最近打开")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("清空") {
+                                recentURLs.removeAll()
+                                UserDefaults.standard.removeObject(forKey: "ScrollSnap_RecentWebCaptureURLs")
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
+                        
+                        ForEach(recentURLs, id: \.self) { urlStr in
+                            Button {
+                                loadURL(urlString: urlStr)
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "globe")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                    Text(urlStr)
+                                        .font(.footnote)
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption2)
+                                        .foregroundStyle(.tertiary)
+                                }
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                                .background(Color(uiColor: .secondarySystemGroupedBackground))
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 6)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 100)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
     }
     
     // MARK: - Logic
@@ -259,10 +366,25 @@ public struct WebCaptureView: View {
     
     private func loadURL(urlString: String) {
         let sanitized = sanitizeURLString(urlString)
+        guard !sanitized.isEmpty else { return }
         self.urlInputText = sanitized
+        self.isURLFieldFocused = false
         if let url = URL(string: sanitized) {
+            self.hasLoadedPage = true
+            self.isLoading = true
+            recordRecentURL(sanitized)
             webView.load(URLRequest(url: url))
         }
+    }
+    
+    private func recordRecentURL(_ urlString: String) {
+        var updated = recentURLs.filter { $0 != urlString }
+        updated.insert(urlString, at: 0)
+        if updated.count > 4 {
+            updated = Array(updated.prefix(4))
+        }
+        recentURLs = updated
+        UserDefaults.standard.set(updated, forKey: "ScrollSnap_RecentWebCaptureURLs")
     }
     
     private func captureFullPage() {
