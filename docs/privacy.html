@@ -1,153 +1,398 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en" data-lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ScrollSnap 滚动画布 · 隐私政策全文</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>ScrollSnap — Privacy Policy</title>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var lang = params.get('lang');
+      if (lang !== 'en' && lang !== 'zh') {
+        try { lang = localStorage.getItem('scrollsnap_lang'); } catch (e) {}
+      }
+      if (lang !== 'en' && lang !== 'zh') {
+        var nav = (navigator.language || (navigator.languages && navigator.languages[0]) || 'en').toLowerCase();
+        lang = nav.indexOf('zh') === 0 ? 'zh' : 'en';
+      }
+      document.documentElement.setAttribute('data-lang', lang);
+      document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en';
+      document.title = lang === 'zh' ? 'ScrollSnap 长截图 · 隐私政策' : 'ScrollSnap — Privacy Policy';
+    })();
+  </script>
   <style>
-    .liquid-glass {
-      background: rgba(255, 255, 255, 0.75);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      border: 1px solid rgba(255, 255, 255, 0.45);
+    :root {
+      --bg: #f5f6f8;
+      --card: #ffffff;
+      --card-sub: #f8fafc;
+      --border: #e5e7eb;
+      --text: #111827;
+      --text-secondary: #374151;
+      --text-muted: #6b7280;
+      --accent: #2563eb;
+      --green: #059669;
+      --green-soft: rgba(5, 150, 105, 0.1);
+      --green-border: rgba(5, 150, 105, 0.25);
+      --shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
     }
     @media (prefers-color-scheme: dark) {
-      .liquid-glass {
-        background: rgba(15, 23, 42, 0.75);
-        border: 1px solid rgba(255, 255, 255, 0.12);
+      :root {
+        --bg: #0b0f17;
+        --card: #131924;
+        --card-sub: #1a2232;
+        --border: #242e42;
+        --text: #f3f4f6;
+        --text-secondary: #cbd5e1;
+        --text-muted: #94a3b8;
+        --accent: #3b82f6;
+        --green: #34d399;
+        --green-soft: rgba(52, 211, 153, 0.12);
+        --green-border: rgba(52, 211, 153, 0.3);
+        --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
       }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+      padding: 32px 16px 48px;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-decoration: none;
+    }
+    .nav-links a:hover { color: var(--accent); }
+    .lang-switch {
+      display: inline-flex;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .lang-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    [data-lang="en"] .lang-btn[data-set-lang="en"],
+    [data-lang="zh"] .lang-btn[data-set-lang="zh"] {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    [data-lang="en"] .lang-zh { display: none !important; }
+    [data-lang="zh"] .lang-en { display: none !important; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 28px;
+      box-shadow: var(--shadow);
+    }
+    .hero { text-align: center; }
+    .hero-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      margin: 0 auto 12px;
+      display: block;
+      border: 1px solid var(--border);
+    }
+    h1 {
+      margin: 0;
+      font-size: 25px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .meta {
+      margin: 6px 0 14px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .summary-box {
+      padding: 16px 18px;
+      border-radius: 16px;
+      background: var(--green-soft);
+      border: 1px solid var(--green-border);
+      color: var(--text);
+      font-size: 13.5px;
+      margin-bottom: 24px;
+    }
+    .summary-box strong {
+      display: block;
+      color: var(--green);
+      margin-bottom: 4px;
+    }
+    section + section { margin-top: 26px; }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 16.5px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    p {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+    ul {
+      margin: 6px 0 0;
+      padding-left: 20px;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+    li + li { margin-top: 8px; }
+    .contact-box {
+      background: var(--card-sub);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+    .contact-box a, footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .contact-box a:hover, footer a:hover { text-decoration: underline; }
+    footer {
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      padding-top: 6px;
+    }
+    @media (max-width: 640px) {
+      .card { padding: 22px 18px; }
     }
   </style>
 </head>
-<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen py-10 px-4 flex flex-col items-center font-sans antialiased selection:bg-indigo-500 selection:text-white">
-
-  <!-- Main Container -->
-  <div class="w-full max-w-3xl space-y-6">
-
-    <!-- Top Navigation Bar -->
-    <div class="flex items-center justify-between">
-      <a href="index.html" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-white transition-colors">
-        <span>← 返回合规中心首页</span>
-      </a>
-      <a href="terms.html" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-pink-600 dark:hover:text-white transition-colors">
-        <span>阅读用户服务协议 (Terms) →</span>
-      </a>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <nav class="nav-links">
+        <a href="index.html">
+          <span class="lang-en">← Legal Center</span>
+          <span class="lang-zh">← 返回首页</span>
+        </a>
+        <a href="terms.html">
+          <span class="lang-en">Terms of Service →</span>
+          <span class="lang-zh">查看服务条款 →</span>
+        </a>
+      </nav>
+      <div class="lang-switch" role="group" aria-label="Language switch">
+        <button type="button" class="lang-btn" data-set-lang="en" onclick="setLang('en')">English</button>
+        <button type="button" class="lang-btn" data-set-lang="zh" onclick="setLang('zh')">简体中文</button>
+      </div>
     </div>
 
-    <!-- Header Card -->
-    <header class="liquid-glass rounded-3xl p-6 md:p-8 shadow-xl text-center space-y-3 relative overflow-hidden">
-      <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-indigo-500 to-cyan-500 mx-auto flex items-center justify-center text-white shadow-lg shadow-indigo-500/25">
-        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
-        </svg>
-      </div>
-      <div>
-        <h1 class="text-2xl md:text-3xl font-bold tracking-tight">ScrollSnap 隐私政策全文</h1>
-        <p class="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1">版本：1.0 · 生效日期：2026年11月2日 · 遵循 Apple App Store 审核准则 5.1.1 规范</p>
-      </div>
-      <div class="inline-flex items-center gap-2 px-3 py-1 bg-emerald-500/10 border border-emerald-500/30 rounded-full text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
-        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-        <span>100% 端侧离线运算 · 零网络回传 · 零个人数据追踪</span>
+    <header class="card hero">
+      <img src="AppIcon.png" alt="ScrollSnap" class="hero-icon">
+      <h1>
+        <span class="lang-en">ScrollSnap Privacy Policy</span>
+        <span class="lang-zh">ScrollSnap 隐私政策</span>
+      </h1>
+      <p class="meta">
+        <span class="lang-en">Version 1.1 · Effective Date: November 2, 2026 · Last Updated: December 3, 2026</span>
+        <span class="lang-zh">版本 1.1 · 生效日期：2026 年 11 月 2 日 · 最近更新：2026 年 12 月 3 日</span>
+      </p>
+      <div class="badge">
+        <span class="dot"></span>
+        <span class="lang-en">100% On-Device · Zero Uploads · Zero Tracking</span>
+        <span class="lang-zh">100% 本地运算 · 零网络回传 · 零数据追踪</span>
       </div>
     </header>
 
-    <!-- Document Content -->
-    <main class="liquid-glass rounded-3xl p-6 md:p-10 shadow-xl space-y-8 text-sm leading-relaxed">
-      
-      <!-- Summary Box -->
-      <div class="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-start gap-3 text-xs text-emerald-800 dark:text-emerald-300">
-        <svg class="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-        <div>
-          <strong class="font-bold">隐私核心承诺：数据不出设备</strong>
-          <p class="mt-0.5 opacity-90">ScrollSnap 是一款严格遵循 Apple 设备端隐私哲学的离线效率工具。您的所有屏幕截图、聊天记录、私信对话、网页内容与切片数据完全在 iPhone 本地硬件芯片（Apple Neural Engine 与 GPU）上完成运算，我们既无服务器接收您的图像，也未在客户端植入任何商业统计 SDK。</p>
-        </div>
+    <main class="card">
+      <div class="summary-box">
+        <strong class="lang-en">Core Commitment: Your Data Never Leaves Your Device</strong>
+        <strong class="lang-zh">核心承诺：您的数据绝不离开设备</strong>
+        <span class="lang-en">ScrollSnap is an offline-first iOS screenshot stitching utility. All screenshot alignment, screen-recording frame extraction, privacy redaction, and text recognition run strictly on your iPhone using local hardware. We do not operate image storage servers and do not include any third-party analytics or advertising SDKs.</span>
+        <span class="lang-zh">ScrollSnap（长截图）是一款专注本地离线处理的 iOS 效率工具。您的所有截图拼接、录屏抽帧、自动打码与文字识别均完全在您的 iPhone 本地硬件上完成。我们没有任何用于接收或保存用户图片的服务器，也未集成任何第三方统计或广告 SDK。</span>
       </div>
 
       <!-- Section 1 -->
-      <section class="space-y-3">
-        <h2 class="font-bold text-base md:text-lg text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
-          <span>一、</span> 系统权限调用及具体用途说明
+      <section>
+        <h2>
+          <span class="lang-en">1. Information We Do Not Collect</span>
+          <span class="lang-zh">一、我们不收集您的任何个人数据</span>
         </h2>
-        <p class="text-xs md:text-sm text-slate-600 dark:text-slate-300">
-          ScrollSnap 仅在实现特定核心长截图功能时申请以下系统权限，绝不索取任何超出功能必需范围的权限：
-        </p>
-        <ul class="list-disc pl-5 space-y-2.5 text-xs md:text-sm text-slate-600 dark:text-slate-300">
-          <li>
-            <strong>系统相册读写权限 (Photo Library Access)</strong>：
-            仅用于用户主动从相册中选择需要拼合的连续截图，或将拼接完成的高清长截图、3D 摄影棚海报及九宫格切片保存回用户相册。拼接过程中的临时图片缓存仅驻留在 App 沙盒内，并在拼接完成或退出应用时即刻覆写销毁。
-          </li>
-          <li>
-            <strong>屏幕录制与广播扩展权限 (ReplayKit Broadcast Extension)</strong>：
-            供用户在控制中心主动启动滚动屏幕连续长截图广播。广播扩展进程运行于 iOS 独立沙盒内，常态内存消耗严格控制在 28MB 以下。广播进程仅在用户主动触发录制期间捕获屏幕帧，录制停止即刻释放全部像素缓冲区。
-          </li>
-          <li>
-            <strong>系统剪贴板写入权限 (Pasteboard Write-Only)</strong>：
-            用于提供“截完免存相册、秒存剪贴板”的极速体验（如直接粘贴进微信或备忘录）。本软件遵循只写原则（Write-Only），绝不读取用户剪贴板中既有的文字、链接或密码等敏感数据。
-          </li>
-        </ul>
-      </section>
-
-      <!-- Section 2 -->
-      <section class="space-y-3">
-        <h2 class="font-bold text-base md:text-lg text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
-          <span>二、</span> 端侧视觉人工智能（Vision AI）与离线脱敏规范
-        </h2>
-        <p class="text-xs md:text-sm text-slate-600 dark:text-slate-300">
-          ScrollSnap 提供的“AI 智能一键脱敏”（自动识别微信头像并马赛克遮蔽、自动识别 11 位手机号与邮箱并打码）以及“全文 OCR 文本时序提取”功能：
-        </p>
-        <ul class="list-disc pl-5 space-y-2 text-xs md:text-sm text-slate-600 dark:text-slate-300">
-          <li>全部通过 iOS 原生 Vision Framework 调度 Apple Neural Engine 神经网络引擎在手机本地硬件离线执行。</li>
-          <li>运行全程无需连接互联网，脱敏过程无任何云端 AI 接口交互，保证敏感个人对话记录绝对安全。</li>
-        </ul>
-      </section>
-
-      <!-- Section 3 -->
-      <section class="space-y-3">
-        <h2 class="font-bold text-base md:text-lg text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
-          <span>三、</span> 数据收集与追踪声明（遵循 App Store 5.1.1）
-        </h2>
-        <ul class="list-disc pl-5 space-y-2 text-xs md:text-sm text-slate-600 dark:text-slate-300">
-          <li><strong>无用户账号系统</strong>：无需注册、无需手机号验证码、无需绑定邮箱。</li>
-          <li><strong>零商业打点与追踪</strong>：未集成 Google AdMob、Firebase Analytics、友盟、巨量引擎等任何商业追踪 SDK。</li>
-          <li><strong>不收集设备硬件标识符</strong>：不请求也不读取广告标识符（IDFA）、IDFV 或系统剪贴板追踪码。</li>
-        </ul>
-      </section>
-
-      <!-- Section 4 -->
-      <section class="space-y-3">
-        <h2 class="font-bold text-base md:text-lg text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
-          <span>四、</span> 应用内购买（In-App Purchase）与支付安全
-        </h2>
-        <p class="text-xs md:text-sm text-slate-600 dark:text-slate-300">
-          ScrollSnap 采用每日免费长截图 2 次（本地系统时间 00:00 自动刷新）以及 ¥1.00 永久买断制。全部交易流程通过 Apple 官方 StoreKit 2 框架处理，我们无法亦无需接触用户的银行卡号、Apple Pay 账号或任何金融敏感信息。用户购买凭证由 Apple 签名验证并随 Apple ID 终身可恢复。
-        </p>
-      </section>
-
-      <!-- Section 5 -->
-      <section class="space-y-3">
-        <h2 class="font-bold text-base md:text-lg text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
-          <span>五、</span> 开发者联系方式与协议监督
-        </h2>
-        <p class="text-xs md:text-sm text-slate-600 dark:text-slate-300">
-          如果您对本隐私政策有任何问题、建议或合规监督诉求，欢迎通过以下方式与我们联系：
-        </p>
-        <div class="p-4 rounded-2xl bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1 font-mono">
-          <div>开发者邮箱：<a href="mailto:ruohui49@gmail.com" class="text-indigo-500 underline">ruohui49@gmail.com</a></div>
-          <div>开源协议仓库：<a href="https://github.com/939243423/protocol__ScrollSnap" class="text-indigo-500 underline" target="_blank">https://github.com/939243423/protocol__ScrollSnap</a></div>
-          <div>合规主页：<a href="https://939243423.github.io/protocol__ScrollSnap/" class="text-indigo-500 underline" target="_blank">https://939243423.github.io/protocol__ScrollSnap/</a></div>
+        <div class="lang-en">
+          <ul>
+            <li><strong>No Account Required:</strong> You do not need to register, sign in, or provide an email address or phone number.</li>
+            <li><strong>Zero Analytics or Ad SDKs:</strong> ScrollSnap contains no third-party tracking, crash-reporting, or advertising SDKs (such as Google AdMob or Firebase Analytics).</li>
+            <li><strong>No Device Tracking Identifiers:</strong> We do not request or access IDFA or track your activity across other apps or websites.</li>
+          </ul>
+        </div>
+        <div class="lang-zh">
+          <ul>
+            <li><strong>无账号体系：</strong>无需注册登录，无需提供手机号、邮箱或任何身份信息即可使用。</li>
+            <li><strong>无广告或统计 SDK：</strong>未集成任何第三方商业统计、行为分析或广告追踪 SDK。</li>
+            <li><strong>不收集设备广告标识符：</strong>不请求广告追踪权限，也不收集 IDFA 或跨应用行为轨迹。</li>
+          </ul>
         </div>
       </section>
 
+      <!-- Section 2 -->
+      <section>
+        <h2>
+          <span class="lang-en">2. System Permissions &amp; How They Are Used</span>
+          <span class="lang-zh">二、系统权限说明与使用范围</span>
+        </h2>
+        <p class="lang-en">ScrollSnap only requests permissions strictly required to perform user-initiated stitching actions:</p>
+        <p class="lang-zh">ScrollSnap 仅在您主动使用对应功能时申请必需的系统权限：</p>
+
+        <div class="lang-en">
+          <ul>
+            <li><strong>Photo Library Access:</strong> Used only to read the screenshots or recordings you select for stitching, detect recent consecutive screenshots locally when requested, and save finished long screenshots or 9-grid slices back to your library.</li>
+            <li><strong>Screen Recording (ReplayKit Broadcast Extension):</strong> Used when you start a scrolling screen capture from Control Center or the in-app picker. The broadcast extension runs inside an isolated iOS sandbox, processes frames locally, and releases temporary buffers once stitching completes.</li>
+            <li><strong>Clipboard (Pasteboard):</strong> Used to copy finished long screenshots or recognized OCR text to your clipboard when requested, and—only when you open Web Capture or tap Paste—to check for a copied web URL locally on your device. Clipboard data is never stored or sent off-device.</li>
+          </ul>
+        </div>
+        <div class="lang-zh">
+          <ul>
+            <li><strong>系统相册权限（读写）：</strong>仅用于读取您主动选择的截图/录屏文件，并在您保存时将长截图、加边框成品或九宫格切图存入相册。拼接过程中的临时缓存仅存在于本地应用沙盒，完成后即刻清理。</li>
+            <li><strong>屏幕录制与广播扩展（ReplayKit）：</strong>供您在控制中心或应用内发起滚动录屏长截。广播扩展运行于 iOS 独立沙盒内，仅在您主动录制期间于本地处理画面帧，拼接结束后立即释放缓冲区并删除临时切片。</li>
+            <li><strong>系统剪贴板权限：</strong>用于为您复制最终长截图或提取出的文字到剪贴板；仅当您使用“网页长截”或点击粘贴网址按钮时，在本地读取剪贴板中的网址以方便快速打开。剪贴板内容绝不会被上传或额外留存。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Section 3 -->
+      <section>
+        <h2>
+          <span class="lang-en">3. On-Device Apple Vision &amp; Web Capture</span>
+          <span class="lang-zh">三、端侧图像识别（Apple Vision）与网页长截</span>
+        </h2>
+        <div class="lang-en">
+          <ul>
+            <li><strong>On-Device Privacy Redaction &amp; OCR:</strong> Face/avatar auto-redaction, phone/email masking, and text selection are powered by Apple's native Vision framework on your device's CPU and Neural Engine. No image or recognized text ever leaves your phone.</li>
+            <li><strong>Web Capture (WKWebView):</strong> When you open a URL in Web Capture, your iPhone loads that webpage directly from the site's origin via Apple's WKWebView to render and capture a full-page image locally. ScrollSnap does not proxy, log, or upload your browsing history to any developer server. Recent URL shortcuts are stored strictly locally in your device sandbox and can be cleared anytime.</li>
+          </ul>
+        </div>
+        <div class="lang-zh">
+          <ul>
+            <li><strong>端侧自动打码与文字识别：</strong>“自动打码”（识别头像、手机号、邮箱并遮挡）及标注中的“提取文字”功能完全依赖 Apple 系统内置的 Vision 框架在设备本地离线运行，不联网调用任何云端 AI 接口。</li>
+            <li><strong>网页长截图（WKWebView）：</strong>当您在“网页长截”中输入或打开网址时，由设备通过 iOS 原生 WKWebView 直接访问目标网页并在本地生成长图。开发者服务器不会经过、记录或收集您的浏览网址；快捷历史记录仅保存在本地沙盒内，您可随时清空。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Section 4 -->
+      <section>
+        <h2>
+          <span class="lang-en">4. In-App Purchases &amp; Payment Privacy</span>
+          <span class="lang-zh">四、应用内购买与支付安全</span>
+        </h2>
+        <p class="lang-en">ScrollSnap offers free daily stitches as well as optional <strong>Annual Pro</strong> auto-renewable subscriptions and a one-time <strong>Lifetime Pro</strong> purchase. All transactions, receipts, and subscription renewals are handled directly by Apple's StoreKit 2 infrastructure. ScrollSnap never sees or stores your payment card details or Apple ID credentials.</p>
+        <p class="lang-zh">ScrollSnap 提供每日免费额度，以及可选的<strong>年度会员</strong>自动续费订阅与<strong>永久会员</strong>一次性买断。所有购买、验证与续费均由 Apple 官方 StoreKit 2 底层直接处理，我们无法也不接触您的银行卡号、支付账号或 Apple ID 凭证。</p>
+      </section>
+
+      <!-- Section 5 -->
+      <section>
+        <h2>
+          <span class="lang-en">5. Data Retention, Deletion &amp; Regional Rights</span>
+          <span class="lang-zh">五、数据留存、删除与用户权利</span>
+        </h2>
+        <div class="lang-en">
+          <ul>
+            <li><strong>Local Storage &amp; Deletion:</strong> Saved history previews and temporary stitching caches remain strictly inside your local App Group sandbox. You can clear all caches or saved history inside <strong>Settings</strong>, or remove all data permanently by uninstalling the app.</li>
+            <li><strong>International Users (GDPR / CCPA):</strong> Because ScrollSnap does not collect, sell, share, or store personal data on external servers, there is no remote user profile to export or delete.</li>
+            <li><strong>Children's Privacy:</strong> ScrollSnap does not knowingly collect personal information from anyone, including children under 13 (or 14 depending on jurisdiction).</li>
+          </ul>
+        </div>
+        <div class="lang-zh">
+          <ul>
+            <li><strong>本地清理与彻底删除：</strong>所有历史长图预览及临时切片仅保存在您设备的 App Group 本地沙盒中。您可在应用内<strong>【设置】</strong>中清理缓存或历史记录；卸载应用后，沙盒内的全部本地数据将被系统立即彻底删除。</li>
+            <li><strong>全球用户隐私权利（GDPR / CCPA）：</strong>鉴于本应用不在任何外部服务器收集、出售或共享个人数据，不存在任何远端用户档案。</li>
+            <li><strong>未成年人保护：</strong>本应用不会收集包括未成年人在内的任何用户的个人信息。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Section 6 -->
+      <section>
+        <h2>
+          <span class="lang-en">6. Updates &amp; Contact</span>
+          <span class="lang-zh">六、政策更新与联系方式</span>
+        </h2>
+        <p class="lang-en">If we make material updates to this Privacy Policy, we will update the version date at the top of this page. For any privacy questions or inquiries, please contact us:</p>
+        <p class="lang-zh">如本隐私政策发生更新，我们将在本页面顶部同步修订日期与版本号。如有任何疑问或建议，请通过以下方式联系我们：</p>
+        <div class="contact-box">
+          <div>
+            <span class="lang-en">Support Email: </span>
+            <span class="lang-zh">联系邮箱：</span>
+            <a href="mailto:ruohui49@gmail.com">ruohui49@gmail.com</a>
+          </div>
+          <div>
+            <span class="lang-en">Policy Repository: </span>
+            <span class="lang-zh">协议仓库：</span>
+            <a href="https://github.com/939243423/protocol__ScrollSnap" target="_blank" rel="noopener">https://github.com/939243423/protocol__ScrollSnap</a>
+          </div>
+        </div>
+      </section>
     </main>
 
-    <!-- Footer -->
-    <footer class="text-center text-xs text-slate-400 dark:text-slate-500 py-4 space-y-1">
-      <div>ScrollSnap 滚动画布 · 纯粹效率长截图工具</div>
-      <div>官方协议存储库：<a href="https://github.com/939243423/protocol__ScrollSnap" class="text-indigo-500 underline" target="_blank">https://github.com/939243423/protocol__ScrollSnap</a></div>
+    <footer>
+      <span class="lang-en">ScrollSnap · <a href="index.html">Legal Center</a> · <a href="terms.html">Terms of Service</a></span>
+      <span class="lang-zh">ScrollSnap 长截图 · <a href="index.html">协议中心首页</a> · <a href="terms.html">服务条款</a></span>
     </footer>
-
   </div>
 
+  <script>
+    function setLang(lang) {
+      document.documentElement.setAttribute('data-lang', lang);
+      document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en';
+      document.title = lang === 'zh' ? 'ScrollSnap 长截图 · 隐私政策' : 'ScrollSnap — Privacy Policy';
+      try { localStorage.setItem('scrollsnap_lang', lang); } catch (e) {}
+    }
+  </script>
 </body>
 </html>
