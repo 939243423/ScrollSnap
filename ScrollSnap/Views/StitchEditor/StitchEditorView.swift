@@ -50,7 +50,7 @@ public struct StitchEditorView: View {
     @State private var annotations: [AnnotationItem] = []
     @State private var activeAnnotationKind: AnnotationKind = .highlighter
     @State private var activeAnnotationColor: AnnotationColor = .crimsonRed
-    @State private var annotationLineWidth: CGFloat = 3.5
+    @State private var annotationLineWidth: CGFloat = 4.0
     @State private var nextStepBadgeNumber: Int = 1
     @State private var currentDrawingItem: AnnotationItem?
     @State private var selectedAnnotationId: UUID? = nil
@@ -92,6 +92,8 @@ public struct StitchEditorView: View {
     @State private var toastDismissTask: Task<Void, Never>? = nil
     @State private var isDismissedConfidenceWarning: Bool = false
     @State private var cachedLayouts: [SliceCanvasLayout] = []
+    @State private var hasUnexportedModifications: Bool = false
+    @State private var isShowingDiscardConfirm: Bool = false
     
     private var hasLowConfidenceSeams: Bool {
         session.slices.dropFirst().contains { $0.confidence < 0.40 }
@@ -261,35 +263,20 @@ public struct StitchEditorView: View {
                 }
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle(session.slices.count > 1 ? session.presetMode.title : "编辑长图")
+            .navigationTitle(session.slices.count > 1 ? "长截图" : "编辑")
             .navigationBarTitleDisplayMode(.inline)
             .scrollSnapLoadingHUD(isPresented: isProcessingToolAction, message: processingToolMessage)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("取消") {
-                        dismiss()
+                        if hasUnexportedModifications {
+                            isShowingDiscardConfirm = true
+                        } else {
+                            dismiss()
+                        }
                     }
                     .font(.body)
                     .keyboardShortcut(.escape, modifiers: [])
-                }
-                
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        prepareAndOpenComparisonSheet()
-                    } label: {
-                        Image(systemName: "rectangle.split.2x1")
-                    }
-                    .accessibilityLabel("对比原图")
-                }
-                
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        copyDirectlyToClipboard()
-                    } label: {
-                        Image(systemName: "doc.on.doc")
-                    }
-                    .keyboardShortcut("c", modifiers: .command)
-                    .accessibilityLabel("复制长截图")
                 }
                 
                 ToolbarItem(placement: .topBarTrailing) {
@@ -300,22 +287,20 @@ public struct StitchEditorView: View {
                             if isExporting {
                                 ProgressView()
                                     .controlSize(.small)
-                                    .tint(.white)
                             } else {
-                                Image(systemName: "arrow.down.circle.fill")
+                                Image(systemName: "arrow.down")
                                     .font(.system(size: 13, weight: .bold))
                             }
                             Text("保存")
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .font(.system(size: 14, weight: .semibold))
                                 .lineLimit(1)
                                 .fixedSize(horizontal: true, vertical: false)
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(ScrollSnapTheme.Colors.primaryGradient)
-                        .foregroundStyle(.white)
-                        .clipShape(Capsule())
                     }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .tint(Color.accentColor)
+                    .controlSize(.small)
                     .keyboardShortcut("s", modifiers: .command)
                     .accessibilityLabel("保存长截图到相册")
                     .disabled(isExporting)
@@ -323,11 +308,21 @@ public struct StitchEditorView: View {
                 
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Section("微信分享") {
+                        Section("常用操作") {
+                            Button {
+                                copyDirectlyToClipboard()
+                            } label: {
+                                Label("复制长截图", systemImage: "doc.on.doc")
+                            }
                             Button {
                                 copyDirectlyToClipboard(isWeChatSharing: true)
                             } label: {
                                 Label("复制长图发微信", systemImage: "paperplane")
+                            }
+                            Button {
+                                prepareAndOpenComparisonSheet()
+                            } label: {
+                                Label("对比原图", systemImage: "rectangle.split.2x1")
                             }
                         }
                         if !session.sourceAssetIdentifiers.isEmpty {
@@ -337,13 +332,6 @@ public struct StitchEditorView: View {
                                 } label: {
                                     Label("存长图并删除原截图", systemImage: "trash.slash")
                                 }
-                            }
-                        }
-                        Section("对比") {
-                            Button {
-                                prepareAndOpenComparisonSheet()
-                            } label: {
-                                Label("对比原图", systemImage: "rectangle.split.2x1")
                             }
                         }
                         Section("更多导出格式") {
@@ -367,8 +355,16 @@ public struct StitchEditorView: View {
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
-                    .accessibilityLabel("更多保存选项")
+                    .accessibilityLabel("更多操作与导出格式")
                 }
+            }
+            .confirmationDialog("当前有未保存的编辑", isPresented: $isShowingDiscardConfirm, titleVisibility: .visible) {
+                Button("放弃并退出", role: .destructive) {
+                    dismiss()
+                }
+                Button("继续编辑", role: .cancel) {}
+            } message: {
+                Text("退出后当前的打码、标注与接缝调整将不会保留。")
             }
             .sheet(isPresented: $isShowingComparisonSheet) {
                 BeforeAfterComparisonView(
@@ -420,6 +416,13 @@ public struct StitchEditorView: View {
             }
             .onChange(of: session.slices) { _, _ in
                 updateCachedLayouts()
+                hasUnexportedModifications = true
+            }
+            .onChange(of: annotations) { _, _ in
+                hasUnexportedModifications = true
+            }
+            .onChange(of: brushStrokes) { _, _ in
+                hasUnexportedModifications = true
             }
             .onDisappear {
                 if let url = exportedFileURL {
@@ -442,7 +445,8 @@ public struct StitchEditorView: View {
                 VStack(spacing: 0) {
                     annotatedCanvasStack
                 }
-                .padding(.vertical, 30)
+                .padding(.top, 24)
+                .padding(.bottom, activeToolMode == nil ? 120 : 275)
                 .padding(.horizontal, 16)
                 .frame(minWidth: proxy.size.width)
                 #if canImport(UIKit)
@@ -1507,6 +1511,7 @@ public struct StitchEditorView: View {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                             annotations.removeAll { $0.kind != .mosaic }
                             selectedAnnotationId = nil
+                            nextStepBadgeNumber = 1
                         }
                         HapticFeedbackManager.shared.triggerWarning()
                     }
@@ -1955,6 +1960,7 @@ public struct StitchEditorView: View {
                 quotaManager.recordStitchUsage()
                 await MainActor.run {
                     self.isSlicing = false
+                    self.hasUnexportedModifications = false
                     self.isShowingSlicesSavedAlert = true
                     HapticFeedbackManager.shared.triggerSnap()
                     SoundEffectManager.shared.playShutter()
@@ -1997,6 +2003,7 @@ public struct StitchEditorView: View {
                     
                     await MainActor.run {
                         self.isExporting = false
+                        self.hasUnexportedModifications = false
                         HapticFeedbackManager.shared.triggerSnap()
                         SoundEffectManager.shared.playMagneticSnap()
                         StoreReviewManager.shared.recordSuccessfulExport()
@@ -2129,6 +2136,7 @@ public struct StitchEditorView: View {
                 
                 await MainActor.run {
                     self.isExporting = false
+                    self.hasUnexportedModifications = false
                     HapticFeedbackManager.shared.triggerSnap()
                     SoundEffectManager.shared.playShutter()
                     StoreReviewManager.shared.recordSuccessfulExport()
@@ -2182,6 +2190,7 @@ public struct StitchEditorView: View {
                 await MainActor.run {
                     self.exportedFileURL = outputURL
                     self.isExporting = false
+                    self.hasUnexportedModifications = false
                     self.isShowingExportSheet = true
                     HapticFeedbackManager.shared.triggerSnap()
                     SoundEffectManager.shared.playShutter()
