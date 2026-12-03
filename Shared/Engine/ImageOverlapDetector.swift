@@ -152,19 +152,19 @@ public final class ImageOverlapDetector {
         }
         
         let chrome = analyzeStaticChrome(topFP: top.fingerprint, botFP: bottom.fingerprint)
-        let coarseMatch = findDisplacementCandidate(
+        let resolved = resolveDisplacementWithSplitMediaSupport(
             topFP: top.fingerprint,
             botFP: bottom.fingerprint,
-            topChrome: chrome.topChromeRows,
-            botChrome: chrome.botChromeRows
+            baseTopChrome: chrome.topChromeRows,
+            baseBotChrome: chrome.botChromeRows
         )
         
-        let displacementPx = coarseMatch.displacement * top.buffer.scaleY
+        let displacementPx = resolved.displacement * top.buffer.scaleY
         let overlap = max(0.0, CGFloat(top.height) - displacementPx)
-        guard coarseMatch.confidence > 0.20, coarseMatch.displacement > 2.0, overlap > 10 else {
-            return (0, coarseMatch.confidence, displacementPx)
+        guard resolved.confidence > 0.20, resolved.displacement > 2.0, overlap > 10 else {
+            return (0, resolved.confidence, displacementPx)
         }
-        return (overlap, coarseMatch.confidence, displacementPx)
+        return (overlap, resolved.confidence, displacementPx)
     }
     
     // MARK: - 2D Grayscale Bitmap Downsampler
@@ -434,14 +434,14 @@ public final class ImageOverlapDetector {
     
     // MARK: - Global Spatial Displacement Search
     
-    /// Finds the exact global displacement across all candidate displacements in the active scrolling zone.
+    /// Evaluates stationary duplicate check and 1D SAD displacement correlation inside [yTop ..< yBot].
     private static func findDisplacementCandidate(
         topFP: ColumnFingerprintData,
         botFP: ColumnFingerprintData,
         topChrome: Int,
         botChrome: Int,
         expectedDisplacement: CGFloat? = nil
-    ) -> (displacement: CGFloat, confidence: Double) {
+    ) -> (displacement: CGFloat, confidence: Double, meanScore: Double) {
         let H = min(topFP.height, botFP.height)
         let numCols = topFP.numCols
         
@@ -449,7 +449,7 @@ public final class ImageOverlapDetector {
         let yTop = topChrome
         let yBot = H - botChrome
         guard yBot > yTop + minSpan else {
-            return (0, 0)
+            return (0, 0, .greatestFiniteMagnitude)
         }
         
         let minD = max(4, H / 170)
@@ -486,7 +486,7 @@ public final class ImageOverlapDetector {
         if dupTexturedRows >= 3 {
             let dupScore = Double(dupDiffSum) / Double(dupTexturedRows * numCols)
             if dupScore < 2.5 {
-                return (0, 1.0)
+                return (0, 1.0, dupScore)
             }
         }
         
@@ -584,7 +584,201 @@ public final class ImageOverlapDetector {
             forwardConfidence = 0.0
         }
         
-        return (CGFloat(bestD), forwardConfidence)
+        return (CGFloat(bestD), forwardConfidence, minScore)
+    }
+    
+    /// Computes average clamped row SAD between topFP[y + d] and botFP[y] over textured rows in [yStart ..< yEnd].
+    private static func evaluateBandRowDiff(
+        topFP: ColumnFingerprintData,
+        botFP: ColumnFingerprintData,
+        yStart: Int,
+        yEnd: Int,
+        d: Int
+    ) -> (meanDiff: Double, texturedRows: Int) {
+        let H = min(topFP.height, botFP.height)
+        let numCols = topFP.numCols
+        let clampedStart = max(0, yStart)
+        let clampedEnd = min(yEnd, H - d)
+        guard clampedEnd > clampedStart else { return (999.0, 0) }
+        
+        var sumDiff = 0
+        var count = 0
+        for y in clampedStart..<clampedEnd {
+            let yA = y + d
+            guard yA >= 0, yA < H else { continue }
+            guard topFP.rowVariance[yA] > 3.5 || botFP.rowVariance[y] > 3.5 else { continue }
+            let offA = yA * numCols
+            let offB = y * numCols
+            var rowDiff = 0
+            for m in 0..<numCols {
+                rowDiff += min(abs(Int(topFP.samples[offA + m]) - Int(botFP.samples[offB + m])), 60)
+            }
+            sumDiff += rowDiff
+            count += 1
+        }
+        guard count > 0 else { return (999.0, 0) }
+        return (Double(sumDiff) / Double(count * numCols), count)
+    }
+    
+    /// Resolves displacement while isolating playing or animated upper-half video players
+    /// (Bilibili, YouTube, Instagram Reels comments, Douyin, Xiaohongshu video notes) without affecting normal full-screen feeds.
+    private static func resolveDisplacementWithSplitMediaSupport(
+        topFP: ColumnFingerprintData,
+        botFP: ColumnFingerprintData,
+        baseTopChrome: Int,
+        baseBotChrome: Int,
+        expectedDisplacement: CGFloat? = nil
+    ) -> (displacement: CGFloat, confidence: Double, effectiveTopChrome: Int, effectiveBotChrome: Int, isSplitMedia: Bool) {
+        let H = min(topFP.height, botFP.height)
+        let numCols = topFP.numCols
+        let baseMatch = findDisplacementCandidate(
+            topFP: topFP,
+            botFP: botFP,
+            topChrome: baseTopChrome,
+            botChrome: baseBotChrome,
+            expectedDisplacement: expectedDisplacement
+        )
+        
+        // Fast path: static chrome already cleanly isolated extended media (>19% H), or full-zone match is crisp & valid
+        if baseTopChrome > Int(Double(H) * 0.19) && baseMatch.confidence >= 0.72 {
+            return (baseMatch.displacement, baseMatch.confidence, baseTopChrome, baseBotChrome, true)
+        }
+        
+        // Check if lower scrollable band (38%-91% / 46%-91%) aligns significantly better than full screen,
+        // which occurs whenever an upper video player keeps playing (or danmaku/progress animates) while comments scroll below.
+        let safeSplitBot = max(baseBotChrome, Int(Double(H) * 0.09))
+        let minSplitZoneH = max(50, Int(Double(H) * 0.14))
+        let candidateTops = [Int(Double(H) * 0.38), Int(Double(H) * 0.46)]
+        
+        var bestSplitMatch: (displacement: CGFloat, confidence: Double, meanScore: Double, seedTop: Int)? = nil
+        for seedTop in candidateTops {
+            let effTop = max(baseTopChrome, seedTop)
+            guard H - effTop - safeSplitBot >= minSplitZoneH else { continue }
+            let m = findDisplacementCandidate(
+                topFP: topFP,
+                botFP: botFP,
+                topChrome: effTop,
+                botChrome: safeSplitBot,
+                expectedDisplacement: expectedDisplacement
+            )
+            if m.confidence > (bestSplitMatch?.confidence ?? 0.0)
+                || (m.confidence == bestSplitMatch?.confidence && m.meanScore < (bestSplitMatch?.meanScore ?? .greatestFiniteMagnitude)) {
+                bestSplitMatch = (m.displacement, m.confidence, m.meanScore, effTop)
+            }
+        }
+        
+        guard let split = bestSplitMatch, split.confidence >= 0.62 else {
+            let alreadySplit = baseTopChrome > Int(Double(H) * 0.19)
+            return (baseMatch.displacement, baseMatch.confidence, baseTopChrome, baseBotChrome, alreadySplit)
+        }
+        
+        let splitDInt = Int(round(split.displacement))
+        
+        // Special case: lower comment area is completely stationary (d == 0, confidence == 1.0)
+        // while upper video kept playing (causing baseMatch to fail duplicate check).
+        if splitDInt == 0 {
+            let upperAtZero = evaluateBandRowDiff(
+                topFP: topFP,
+                botFP: botFP,
+                yStart: max(baseTopChrome, Int(Double(H) * 0.06)),
+                yEnd: Int(Double(H) * 0.34),
+                d: 0
+            )
+            if upperAtZero.texturedRows >= 3 && upperAtZero.meanDiff > 8.0 {
+                return (0, 1.0, split.seedTop, safeSplitBot, true)
+            }
+        }
+        
+        guard split.displacement > 2.0 else {
+            let alreadySplit = baseTopChrome > Int(Double(H) * 0.19)
+            return (baseMatch.displacement, baseMatch.confidence, baseTopChrome, baseBotChrome, alreadySplit)
+        }
+        
+        // Verify genuine split-media geometry:
+        // 1. Lower band aligns crisply at splitD
+        let lowerBandEnd = H - safeSplitBot
+        let lowerWithSplit = evaluateBandRowDiff(topFP: topFP, botFP: botFP, yStart: split.seedTop, yEnd: lowerBandEnd, d: splitDInt)
+        let upperCheckEnd = min(split.seedTop, Int(Double(H) * 0.36))
+        let upperWithSplit = evaluateBandRowDiff(topFP: topFP, botFP: botFP, yStart: max(baseTopChrome, Int(Double(H) * 0.06)), yEnd: upperCheckEnd, d: splitDInt)
+        
+        let lowerDiffWithBase = evaluateBandRowDiff(
+            topFP: topFP,
+            botFP: botFP,
+            yStart: split.seedTop,
+            yEnd: lowerBandEnd,
+            d: max(0, Int(round(baseMatch.displacement)))
+        )
+        
+        let isSplitFasterCleaner = (baseMatch.confidence < 0.72)
+            || (lowerWithSplit.meanDiff + 2.5 < lowerDiffWithBase.meanDiff)
+            || (abs(split.displacement - baseMatch.displacement) > 3.0 && upperWithSplit.meanDiff > max(12.0, lowerWithSplit.meanDiff * 1.8))
+        let upperNotTranslating = upperWithSplit.texturedRows >= 3 && upperWithSplit.meanDiff > max(11.0, lowerWithSplit.meanDiff * 1.8)
+        
+        guard isSplitFasterCleaner && upperNotTranslating else {
+            let alreadySplit = baseTopChrome > Int(Double(H) * 0.19)
+            return (baseMatch.displacement, baseMatch.confidence, baseTopChrome, baseBotChrome, alreadySplit)
+        }
+        
+        // Trace upward from seedTop to find the exact row where comment scrolling ends
+        // and the sticky player + tab bar ("简介/评论") begins.
+        let matchThresh = max(12.0, lowerWithSplit.meanDiff * 2.4 + 5.0)
+        var exactTopBoundary = split.seedTop
+        var consecutiveMismatches = 0
+        let scanFloor = max(baseTopChrome, Int(Double(H) * 0.16))
+        if split.seedTop > scanFloor {
+            for y in stride(from: split.seedTop, through: scanFloor, by: -1) {
+                let yA = y + splitDInt
+                guard yA >= 0, yA < H else { continue }
+                let offA = yA * numCols
+                let offB = y * numCols
+                var rowDiff = 0
+                for m in 0..<numCols {
+                    rowDiff += min(abs(Int(topFP.samples[offA + m]) - Int(botFP.samples[offB + m])), 60)
+                }
+                let meanRowDiff = Double(rowDiff) / Double(numCols)
+                let isTextured = (topFP.rowVariance[yA] > 3.0 || botFP.rowVariance[y] > 3.0)
+                if isTextured && meanRowDiff > matchThresh {
+                    consecutiveMismatches += 1
+                    if consecutiveMismatches >= 3 {
+                        exactTopBoundary = min(split.seedTop, y + 3)
+                        break
+                    }
+                } else {
+                    consecutiveMismatches = 0
+                    if isTextured {
+                        exactTopBoundary = y
+                    }
+                }
+            }
+        }
+        
+        // Verify a sticky barrier exists between 17% H and exactTopBoundary (e.g. sticky "简介/评论" tabs, sheet header, or static video frame/letterbox).
+        // This prevents scrolling auto-play cards in Instagram/XHS feeds from being misclassified as sticky split-screen players.
+        var stickyBarrierRows = 0
+        let barrierStart = min(exactTopBoundary, Int(Double(H) * 0.17))
+        if exactTopBoundary > barrierStart {
+            for y in barrierStart..<exactTopBoundary {
+                let off = y * numCols
+                var sDiff = 0
+                for m in 0..<numCols {
+                    sDiff += abs(Int(topFP.samples[off + m]) - Int(botFP.samples[off + m]))
+                }
+                let meanSDiff = Double(sDiff) / Double(numCols)
+                if meanSDiff < 9.5 && (topFP.rowVariance[y] > 2.5 || botFP.rowVariance[y] > 2.5) {
+                    stickyBarrierRows += 1
+                }
+            }
+        }
+        
+        let splitConfirmed = exactTopBoundary > Int(Double(H) * 0.19) && (stickyBarrierRows >= 3 || baseMatch.confidence < 0.50)
+        guard splitConfirmed else {
+            let alreadySplit = baseTopChrome > Int(Double(H) * 0.19)
+            return (baseMatch.displacement, baseMatch.confidence, baseTopChrome, baseBotChrome, alreadySplit)
+        }
+        
+        let reportSplitMedia = stickyBarrierRows >= 3
+        let resolvedTopChrome = reportSplitMedia ? exactTopBoundary : baseTopChrome
+        return (split.displacement, split.confidence, resolvedTopChrome, max(baseBotChrome, safeSplitBot), reportSplitMedia)
     }
     
     // MARK: - Full-Resolution 1-Pixel Subpixel Refinement
@@ -916,31 +1110,36 @@ public final class ImageOverlapDetector {
         let passedTopCropRows = Int(ceil(max(topSliceTopCrop, bottomSliceTopCrop) / topBuf.scaleY))
         let passedBotCropRows = Int(ceil(max(topSliceBottomCrop, bottomSliceBottomCrop) / topBuf.scaleY))
         
-        let effectiveTopChrome = max(chrome.topChromeRows, passedTopCropRows)
-        let effectiveBotChrome = max(chrome.botChromeRows, passedBotCropRows)
+        let baseTopChrome = max(chrome.topChromeRows, passedTopCropRows)
+        let baseBotChrome = max(chrome.botChromeRows, passedBotCropRows)
         
-        // Step 2: Global spatial displacement candidate search
-        let coarseMatch = findDisplacementCandidate(
+        // Step 2: Global spatial displacement search (with dynamic split-media comment fallback for playing upper video)
+        let resolved = resolveDisplacementWithSplitMediaSupport(
             topFP: topFP,
             botFP: botFP,
-            topChrome: effectiveTopChrome,
-            botChrome: effectiveBotChrome,
+            baseTopChrome: baseTopChrome,
+            baseBotChrome: baseBotChrome,
             expectedDisplacement: expectedDisplacement.map { $0 / topBuf.scaleY }
         )
         
-        guard coarseMatch.confidence > 0.20 && coarseMatch.displacement > 2.0 else {
-            return OverlapMatchResult(offset: 0, confidence: coarseMatch.confidence, optimalSeamY: 0)
+        guard resolved.confidence > 0.20 && resolved.displacement > 2.0 else {
+            return OverlapMatchResult(offset: 0, confidence: resolved.confidence, optimalSeamY: 0)
         }
+        
+        // Exclude both caller crops and any newly detected split-media top player / sticky tabs
+        // so full-res refinement anchors NEVER land on a playing video above the comments.
+        let effectiveTopCropPx = max(bottomSliceTopCrop, CGFloat(resolved.effectiveTopChrome) * topBuf.scaleY)
+        let effectiveBotCropPx = max(topSliceBottomCrop, CGFloat(resolved.effectiveBotChrome) * topBuf.scaleY)
         
         // Step 3: Full-Resolution 1-Pixel Subpixel Refinement
         let refined = refineFullResolutionMultiBand(
             topImage: topSlice,
             bottomImage: bottomSlice,
-            coarseDy: coarseMatch.displacement,
-            coarseConfidence: coarseMatch.confidence,
+            coarseDy: resolved.displacement,
+            coarseConfidence: resolved.confidence,
             scaleY: topBuf.scaleY,
-            topCrop: bottomSliceTopCrop,
-            botCrop: topSliceBottomCrop,
+            topCrop: effectiveTopCropPx,
+            botCrop: effectiveBotCropPx,
             botRowVariances: botFP.rowVariance
         )
         
@@ -1074,19 +1273,19 @@ public final class ImageOverlapDetector {
         botFP: ColumnFingerprintData
     ) -> ScrollZoneDetectionResult {
         let chrome = analyzeStaticChrome(topFP: topFP, botFP: botFP)
-        let match = findDisplacementCandidate(
+        let resolved = resolveDisplacementWithSplitMediaSupport(
             topFP: topFP,
             botFP: botFP,
-            topChrome: chrome.topChromeRows,
-            botChrome: chrome.botChromeRows
+            baseTopChrome: chrome.topChromeRows,
+            baseBotChrome: chrome.botChromeRows
         )
         
-        let fullTopAnchor = CGFloat(chrome.topChromeRows) * topBuf.scaleY
-        let fullBottomAnchor = CGFloat(chrome.botChromeRows) * topBuf.scaleY
+        let fullTopAnchor = CGFloat(resolved.effectiveTopChrome) * topBuf.scaleY
+        let fullBottomAnchor = CGFloat(resolved.effectiveBotChrome) * topBuf.scaleY
         let topRatio = fullTopAnchor / CGFloat(origH)
         let botRatio = fullBottomAnchor / CGFloat(origH)
         
-        let isSplitMedia = topRatio > 0.19
+        let isSplitMedia = resolved.isSplitMedia || topRatio > 0.19
         let isChatApp = !isSplitMedia && topRatio >= 0.085 && topRatio <= 0.19 && botRatio >= 0.075 && botRatio <= 0.18
         let isWebArticle = !isSplitMedia && !isChatApp && (topRatio >= 0.025 || botRatio >= 0.020) && topRatio <= 0.16 && botRatio <= 0.12
         
@@ -1108,8 +1307,8 @@ public final class ImageOverlapDetector {
             isChatAppDetected: isChatApp,
             isCardFeedDetected: false,
             isWebArticleDetected: isWebArticle,
-            scrollVelocityEstimate: match.displacement * topBuf.scaleY,
-            confidence: max(0.5, match.confidence),
+            scrollVelocityEstimate: resolved.displacement * topBuf.scaleY,
+            confidence: resolved.confidence > 0 ? resolved.confidence : 0.0,
             scenario: scenario
         )
     }
@@ -1130,6 +1329,7 @@ public final class ImageOverlapDetector {
         }
         
         var detectedTops: [CGFloat] = []
+        var splitMediaTops: [CGFloat] = []
         var detectedBottoms: [CGFloat] = []
         var splitMediaVotes = 0
         var chatAppVotes = 0
@@ -1138,8 +1338,15 @@ public final class ImageOverlapDetector {
         var maxConfidence = 0.0
         var velocities: [CGFloat] = []
         
-        let pairCount = min(preparedSlices.count - 1, 4)
-        for i in 0..<pairCount {
+        var pairIndices = Array(0..<min(preparedSlices.count - 1, 4))
+        if preparedSlices.count > 6 {
+            let mid = (preparedSlices.count - 1) / 2
+            if !pairIndices.contains(mid) { pairIndices.append(mid) }
+            let late = preparedSlices.count - 2
+            if !pairIndices.contains(late) { pairIndices.append(late) }
+        }
+        
+        for i in pairIndices {
             let res = detectAdaptiveScrollZone(
                 topPrepared: preparedSlices[i],
                 bottomPrepared: preparedSlices[i + 1]
@@ -1147,7 +1354,10 @@ public final class ImageOverlapDetector {
             if res.confidence > 0.40 {
                 detectedTops.append(res.topAnchorHeight)
                 detectedBottoms.append(res.bottomAnchorHeight)
-                if res.isSplitScreenMedia { splitMediaVotes += 1 }
+                if res.isSplitScreenMedia {
+                    splitMediaVotes += 1
+                    splitMediaTops.append(res.topAnchorHeight)
+                }
                 if res.isChatAppDetected { chatAppVotes += 1 }
                 if res.isWebArticleDetected { webArticleVotes += 1 }
                 scenarioVotes[res.scenario, default: 0] += 1
@@ -1156,10 +1366,18 @@ public final class ImageOverlapDetector {
             }
         }
         
-        let finalTop = detectedTops.isEmpty ? 0 : detectedTops.sorted()[detectedTops.count / 2]
+        let useSplitConsensus = splitMediaVotes > 0 && !splitMediaTops.isEmpty
+        let finalTop: CGFloat
+        if useSplitConsensus {
+            finalTop = splitMediaTops.sorted()[splitMediaTops.count / 2]
+        } else {
+            finalTop = detectedTops.isEmpty ? 0 : detectedTops.sorted()[detectedTops.count / 2]
+        }
         let finalBottom = detectedBottoms.isEmpty ? 0 : detectedBottoms.sorted()[detectedBottoms.count / 2]
         let finalVelocity = velocities.isEmpty ? 0 : velocities.sorted()[velocities.count / 2]
-        let consensusScenario = scenarioVotes.max(by: { $0.value < $1.value })?.key ?? .generalScroll
+        let consensusScenario = useSplitConsensus
+            ? .splitMedia
+            : (scenarioVotes.max(by: { $0.value < $1.value })?.key ?? .generalScroll)
         
         return ScrollZoneDetectionResult(
             topAnchorHeight: finalTop,

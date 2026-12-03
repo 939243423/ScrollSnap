@@ -171,8 +171,7 @@ public final class StitchEngine {
                 var detectedScenario: AppLayoutScenario = .generalScroll
                 
                 if loadedSlices.count >= 2 && (presetMode != .movieSubtitles && presetMode != .horizontalCompare) {
-                    let sampleCount = min(loadedSlices.count, 5)
-                    let preparedSamples = (0..<sampleCount).compactMap { getPrepared(loadedSlices[$0]) }
+                    let preparedSamples = loadedSlices.compactMap { getPrepared($0) }
                     let consensusZone: ScrollZoneDetectionResult
                     if preparedSamples.count >= 2 {
                         consensusZone = ImageOverlapDetector.detectConsensusScrollZone(preparedSlices: preparedSamples)

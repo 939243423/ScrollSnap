@@ -58,29 +58,51 @@ public final class VideoFrameExtractor {
         // Memory-safe: decodes small thumbnails for optical displacement analysis with zero memory pressure.
         generator.maximumSize = CGSize(width: 160, height: 360)
         
-        // Dynamic Scroll Zone Probe across candidates (cache decoded thumbnails so Pass 1 never decodes them twice)
+        // Dynamic Scroll Zone Probe across distributed candidates (reusing decoded thumbnails in probeImageCache)
         var probeImageCache: [Int: CGImage] = [:]
         var activeTopRatio: Double = 0.12
         var activeBottomRatio: Double = 0.08
         if candidateTimes.count >= 4 {
-            if let img0 = try? generator.copyCGImage(at: candidateTimes[0], actualTime: nil) {
-                probeImageCache[0] = img0
-                let testIndices = [1, min(4, candidateTimes.count - 1), min(10, candidateTimes.count - 1), min(20, candidateTimes.count - 1)]
-                for idx in testIndices {
-                    if let img1 = probeImageCache[idx] ?? (try? generator.copyCGImage(at: candidateTimes[idx], actualTime: nil)) {
-                        probeImageCache[idx] = img1
-                        let zone = ImageOverlapDetector.detectAdaptiveScrollZone(topImage: img0, bottomImage: img1)
-                        let h = Double(img0.height)
-                        if h > 50 && zone.confidence > 0.40 && zone.scrollVelocityEstimate > 8 {
-                            if zone.topAnchorHeight > 10 {
-                                activeTopRatio = max(0.08, min(0.65, Double(zone.topAnchorHeight) / h))
-                            }
-                            if zone.bottomAnchorHeight > 10 {
-                                activeBottomRatio = max(0.04, min(0.35, Double(zone.bottomAnchorHeight) / h))
-                            }
-                            break
-                        }
+            let lastIdx = candidateTimes.count - 1
+            let midIdx = lastIdx / 2
+            let probePairs: [(Int, Int)] = [
+                (0, min(4, lastIdx)),
+                (0, min(10, lastIdx)),
+                (min(4, lastIdx), min(12, lastIdx)),
+                (min(8, lastIdx), min(16, lastIdx)),
+                (midIdx, min(midIdx + 6, lastIdx))
+            ]
+            var bestZone: ScrollZoneDetectionResult? = nil
+            var bestImageHeight: Double = 0
+            
+            for (idxA, idxB) in probePairs where idxB > idxA {
+                let imgA = probeImageCache[idxA] ?? (try? generator.copyCGImage(at: candidateTimes[idxA], actualTime: nil))
+                let imgB = probeImageCache[idxB] ?? (try? generator.copyCGImage(at: candidateTimes[idxB], actualTime: nil))
+                if let imgA { probeImageCache[idxA] = imgA }
+                if let imgB { probeImageCache[idxB] = imgB }
+                guard let cgA = imgA, let cgB = imgB else { continue }
+                
+                let zone = ImageOverlapDetector.detectAdaptiveScrollZone(topImage: cgA, bottomImage: cgB)
+                let h = Double(cgA.height)
+                if h > 50 && zone.confidence > 0.40 && zone.scrollVelocityEstimate > 8 {
+                    let isBetterSplit = zone.isSplitScreenMedia && !(bestZone?.isSplitScreenMedia ?? false) && zone.confidence >= 0.58
+                    let isHigherConf = bestZone == nil || (zone.confidence > (bestZone?.confidence ?? 0) + 0.05 && zone.isSplitScreenMedia == (bestZone?.isSplitScreenMedia ?? false))
+                    if isBetterSplit || isHigherConf {
+                        bestZone = zone
+                        bestImageHeight = h
                     }
+                    if zone.isSplitScreenMedia && zone.confidence >= 0.70 {
+                        break
+                    }
+                }
+            }
+            
+            if let zone = bestZone, bestImageHeight > 50 {
+                if zone.topAnchorHeight > 10 {
+                    activeTopRatio = max(0.08, min(0.65, Double(zone.topAnchorHeight) / bestImageHeight))
+                }
+                if zone.bottomAnchorHeight > 10 {
+                    activeBottomRatio = max(0.04, min(0.35, Double(zone.bottomAnchorHeight) / bestImageHeight))
                 }
             }
         }
@@ -329,23 +351,52 @@ public final class VideoFrameExtractor {
     ) -> (shift: Double, confidence: Double) {
         let len = min(sigA.activeRows, sigB.activeRows)
         guard len > 40 else { return (0, 0) }
+        
+        let full = searchBestShift(sigA: sigA, sigB: sigB, rowStart: 0, rowEnd: len, probeHeight: probeHeight)
+        if full.confidence >= 0.58 {
+            return full
+        }
+        
+        // Split-Media / Playing Header Fallback:
+        // When an upper playing video player (Bilibili/YouTube/IG Reels comments) pollutes the top rows,
+        // evaluate shift strictly within the lower comment band [42% ... 100%] of the active signature.
+        let lowerStart = Int(Double(len) * 0.42)
+        if len - lowerStart > 45 {
+            let split = searchBestShift(sigA: sigA, sigB: sigB, rowStart: lowerStart, rowEnd: len, probeHeight: probeHeight)
+            if split.confidence >= 0.58 && split.confidence > full.confidence + 0.08 {
+                return split
+            }
+        }
+        
+        return full
+    }
+    
+    private func searchBestShift(
+        sigA: CandidateFrameSignature,
+        sigB: CandidateFrameSignature,
+        rowStart: Int,
+        rowEnd: Int,
+        probeHeight: Double
+    ) -> (shift: Double, confidence: Double) {
+        let subLen = rowEnd - rowStart
+        guard subLen > 40 else { return (0, 0) }
         let numCols = sigA.numCols
         
-        let maxShift = Int(Double(len) * 0.75)
-        let maxReverseShift = min(30, Int(Double(len) * 0.15))
+        let maxShift = Int(Double(subLen) * 0.75)
+        let maxReverseShift = min(30, Int(Double(subLen) * 0.15))
         var bestShift = 0
         var minScore: Double = .greatestFiniteMagnitude
         var scoreTable: [Int: Double] = [:]
         
         var totalTextured = 0
-        for y in 0..<len {
+        for y in rowStart..<rowEnd {
             if sigA.rowVariances[y] > 3.0 || sigB.rowVariances[y] > 3.0 {
                 totalTextured += 1
             }
         }
         
         let evaluateShift: (Int) -> Double? = { shift in
-            let overlapLen = shift >= 0 ? (len - shift) : (len + shift)
+            let overlapLen = shift >= 0 ? (subLen - shift) : (subLen + shift)
             guard overlapLen > 20 else { return nil }
             
             var texturedSum = 0
@@ -353,8 +404,8 @@ public final class VideoFrameExtractor {
             var totalSum = 0
             
             for k in 0..<overlapLen {
-                let yA = shift >= 0 ? (shift + k) : k
-                let yB = shift >= 0 ? k : (-shift + k)
+                let yA = rowStart + (shift >= 0 ? (shift + k) : k)
+                let yB = rowStart + (shift >= 0 ? k : (-shift + k))
                 
                 let isTextured = (sigA.rowVariances[yA] > 3.0 || sigB.rowVariances[yB] > 3.0)
                 let offA = yA * numCols
@@ -415,7 +466,7 @@ public final class VideoFrameExtractor {
             subpixelShift -= delta
         }
         
-        let scale = probeHeight / Double(len)
+        let scale = probeHeight / Double(subLen)
         let confidence: Double
         if minScore < 25.0 {
             confidence = max(0.40, min(1.0, 1.0 - (minScore / 28.0)))

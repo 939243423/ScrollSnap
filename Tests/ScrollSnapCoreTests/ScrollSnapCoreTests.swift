@@ -1085,6 +1085,110 @@ final class ScrollSnapCoreTests: XCTestCase {
         XCTAssertGreaterThan(coarse.confidence, 0.70)
     }
     
+    // MARK: - 21. Split-Media (Bilibili / YouTube / IG Comments) Detection Tests
+    
+    func testPlayingUpperVideoWithStickyTabsAndScrollingCommentsAlignsAccurately() {
+        let width = 360
+        let height = 1000
+        let commentStart = 390 // 0..340 playing video, 340..390 sticky "简介 | 评论" bar
+        let bottomBarStart = 910
+        let scrollOffset = 180
+        
+        guard let img1 = makeSplitMediaFrame(
+            width: width,
+            height: height,
+            videoSeed: 11,
+            commentStart: commentStart,
+            bottomBarStart: bottomBarStart,
+            commentScrollOffset: 0
+        ),
+        let img2 = makeSplitMediaFrame(
+            width: width,
+            height: height,
+            videoSeed: 97, // Completely different playing video frame + danmaku!
+            commentStart: commentStart,
+            bottomBarStart: bottomBarStart,
+            commentScrollOffset: scrollOffset
+        ) else {
+            XCTFail("Failed to construct split-media test frames")
+            return
+        }
+        
+        let zone = ImageOverlapDetector.detectAdaptiveScrollZone(topImage: img1, bottomImage: img2)
+        XCTAssertTrue(zone.isSplitScreenMedia)
+        XCTAssertEqual(zone.scenario, .splitMedia)
+        XCTAssertGreaterThan(zone.topAnchorHeight, 320.0)
+        XCTAssertLessThan(zone.topAnchorHeight, 440.0)
+        
+        let match = ImageOverlapDetector.findOverlap(
+            topSlice: img1,
+            bottomSlice: img2,
+            topSliceTopCrop: 0,
+            topSliceBottomCrop: 90,
+            bottomSliceTopCrop: zone.topAnchorHeight,
+            bottomSliceBottomCrop: 0
+        )
+        let expectedContentOverlap = CGFloat(height - scrollOffset) - 90.0 - zone.topAnchorHeight
+        XCTAssertGreaterThan(match.confidence, 0.75)
+        XCTAssertEqual(match.offset, expectedContentOverlap, accuracy: 4.0)
+    }
+    
+    private func makeSplitMediaFrame(
+        width: Int,
+        height: Int,
+        videoSeed: Int,
+        commentStart: Int,
+        bottomBarStart: Int,
+        commentScrollOffset: Int
+    ) -> CGImage? {
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        var pixels = [UInt8](repeating: 248, count: width * height * 4)
+        for y in 0..<height {
+            for x in 0..<width {
+                let idx = (y * width + x) * 4
+                let v: UInt8
+                if y < 44 {
+                    // Static status bar
+                    v = (x % 40 < 8) ? 60 : 245
+                } else if y < 340 {
+                    // Playing video region: changes dramatically with videoSeed
+                    let wave = ((y * 7 + x * 13 + videoSeed * 53) % 190) + 30
+                    v = UInt8(wave & 0xFF)
+                } else if y < commentStart {
+                    // Sticky "简介 | 评论" tab bar
+                    v = (y == commentStart - 2) ? 180 : ((x > 40 && x < 180 && y > 356 && y < 374) ? 50 : 250)
+                } else if y >= bottomBarStart {
+                    // Static bottom input bar
+                    v = (x > 20 && x < width - 20 && y > bottomBarStart + 14 && y < height - 18) ? 232 : 252
+                } else {
+                    // Scrolling comment list
+                    let worldY = y + commentScrollOffset
+                    let isCommentBlock = (worldY % 55 >= 10 && worldY % 55 < 34) && (x > 24 && x < width - 24)
+                    let textPattern = ((worldY / 11) * 31 + (x / 9) * 17) & 0x3F
+                    v = isCommentBlock ? UInt8(45 + textPattern) : 252
+                }
+                pixels[idx] = v
+                pixels[idx + 1] = v
+                pixels[idx + 2] = v
+                pixels[idx + 3] = 255
+            }
+        }
+        guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
+        return CGImage(
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bitsPerPixel: 32,
+            bytesPerRow: width * 4,
+            space: colorSpace,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        )
+    }
+    
     private func makePatternedImage(width: Int, height: Int, verticalShift: Int) -> CGImage? {
         let colorSpace = CGColorSpaceCreateDeviceRGB()
         var pixels = [UInt8](repeating: 255, count: width * height * 4)
