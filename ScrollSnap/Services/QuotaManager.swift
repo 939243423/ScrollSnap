@@ -42,15 +42,11 @@ public final class QuotaManager: ObservableObject {
     }
     
     public func canStitch() -> Bool {
-        #if DEBUG
-        return true
-        #else
         if StoreKitManager.shared.isProUser {
             return true
         }
         refreshQuota()
         return remainingDailyFreeStitches > 0
-        #endif
     }
     
     public func resetQuotaForTesting() {

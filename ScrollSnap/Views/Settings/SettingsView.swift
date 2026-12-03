@@ -6,6 +6,7 @@ import UIKit
 public struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var storeKit = StoreKitManager.shared
+    @StateObject private var quotaManager = QuotaManager.shared
     @StateObject private var storeReview = StoreReviewManager.shared
     @StateObject private var whatsNew = WhatsNewManager.shared
     
@@ -243,26 +244,28 @@ public struct SettingsView: View {
                     HStack {
                         Text("当前会员状态")
                         Spacer()
-                        Text(storeKit.isProUser ? "PRO 会员 (已激活)" : "免费版 (未激活)")
+                        Text(storeKit.isProUser ? "\(storeKit.currentTier.title) (已激活)" : "免费版 (未激活)")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(storeKit.isProUser ? .green : .secondary)
                     }
                     
                     Button(storeKit.isProUser ? "模拟切换为免费版 (未购买)" : "一键模拟购买 PRO 会员 (本地解锁)") {
                         storeKit.toggleDebugProStatus()
+                        isWatermarkEnabled = ExportWatermarkManager.shared.isWatermarkEnabled
+                        quotaManager.refreshQuota()
                         HapticFeedbackManager.shared.triggerSuccess()
                     }
                     
                     HStack {
                         Text("今日免费拼图配额")
                         Spacer()
-                        Text("\(QuotaManager.shared.remainingDailyFreeStitches) / \(QuotaManager.defaultDailyLimit) 次")
+                        Text("\(quotaManager.remainingDailyFreeStitches) / \(QuotaManager.defaultDailyLimit) 次")
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
                     
                     Button("重置免费拼图额度为满额") {
-                        QuotaManager.shared.resetQuotaForTesting()
+                        quotaManager.resetQuotaForTesting()
                         HapticFeedbackManager.shared.triggerSuccess()
                     }
                 }

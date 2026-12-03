@@ -348,11 +348,19 @@ public struct StitchEditorView: View {
                         }
                         Section("更多导出格式") {
                             ForEach(ExportFormat.allCases) { format in
+                                let requiresPro = (format != .jpeg) && !storeKit.currentTier.allowsPDFAndLosslessExport
                                 Button {
-                                    selectedExportFormat = format
-                                    handleExportRequest()
+                                    if requiresPro {
+                                        isShowingPaywall = true
+                                    } else {
+                                        selectedExportFormat = format
+                                        handleExportRequest()
+                                    }
                                 } label: {
-                                    Label(format.rawValue, systemImage: format == .pdf ? "doc.richtext" : "photo")
+                                    Label(
+                                        requiresPro ? "\(format.rawValue) (会员)" : format.rawValue,
+                                        systemImage: format == .pdf ? "doc.richtext" : "photo"
+                                    )
                                 }
                             }
                         }
@@ -1911,12 +1919,14 @@ public struct StitchEditorView: View {
         Task {
             let tempOutput = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
             defer { try? FileManager.default.removeItem(at: tempOutput) }
+            let shouldWatermark = ExportWatermarkManager.shared.shouldAppendWatermark(isProUser: storeKit.isProUser)
             try? TiledImageRenderer.renderStitchedImageToFile(
                 session: session,
                 annotations: annotations,
                 brushStrokes: brushStrokes,
                 outputURL: tempOutput,
-                format: .jpeg
+                format: .jpeg,
+                isWatermarkAppended: shouldWatermark
             )
             
             if let image = UIImage(contentsOfFile: tempOutput.path) {
@@ -1934,15 +1944,28 @@ public struct StitchEditorView: View {
     
     private func saveGeneratedSlicesToAlbum() {
         guard !generatedSlices.isEmpty else { return }
+        guard quotaManager.canStitch() else {
+            isShowingPaywall = true
+            return
+        }
         isSlicing = true
         Task {
-            try? await ImageSlicer.shared.saveSlicesToAlbum(slices: generatedSlices)
-            await MainActor.run {
-                self.isSlicing = false
-                self.isShowingSlicesSavedAlert = true
-                HapticFeedbackManager.shared.triggerSnap()
-                SoundEffectManager.shared.playShutter()
-                StoreReviewManager.shared.recordSuccessfulExport()
+            do {
+                try await ImageSlicer.shared.saveSlicesToAlbum(slices: generatedSlices)
+                quotaManager.recordStitchUsage()
+                await MainActor.run {
+                    self.isSlicing = false
+                    self.isShowingSlicesSavedAlert = true
+                    HapticFeedbackManager.shared.triggerSnap()
+                    SoundEffectManager.shared.playShutter()
+                    StoreReviewManager.shared.recordSuccessfulExport()
+                }
+            } catch {
+                await MainActor.run {
+                    self.isSlicing = false
+                    self.toastMessage = "保存失败，请检查相册权限或存储空间"
+                    showToast()
+                }
             }
         }
     }
@@ -1958,7 +1981,7 @@ public struct StitchEditorView: View {
             let tempOutput = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
             defer { try? FileManager.default.removeItem(at: tempOutput) }
             do {
-                let shouldWatermark = ExportWatermarkManager.shared.isWatermarkEnabled && !storeKit.isProUser
+                let shouldWatermark = ExportWatermarkManager.shared.shouldAppendWatermark(isProUser: storeKit.isProUser)
                 try TiledImageRenderer.renderStitchedImageToFile(
                     session: session,
                     annotations: annotations,
@@ -2066,7 +2089,7 @@ public struct StitchEditorView: View {
         Task {
             defer { try? FileManager.default.removeItem(at: tempOutput) }
             do {
-                let shouldWatermark = ExportWatermarkManager.shared.isWatermarkEnabled && !storeKit.isProUser
+                let shouldWatermark = ExportWatermarkManager.shared.shouldAppendWatermark(isProUser: storeKit.isProUser)
                 try TiledImageRenderer.renderStitchedImageToFile(
                     session: session,
                     annotations: annotations,
@@ -2123,6 +2146,10 @@ public struct StitchEditorView: View {
     }
     
     private func handleExportRequest() {
+        if selectedExportFormat != .jpeg && !storeKit.currentTier.allowsPDFAndLosslessExport {
+            isShowingPaywall = true
+            return
+        }
         guard quotaManager.canStitch() else {
             isShowingPaywall = true
             return
@@ -2134,7 +2161,7 @@ public struct StitchEditorView: View {
         
         Task {
             do {
-                let shouldWatermark = ExportWatermarkManager.shared.isWatermarkEnabled && !storeKit.isProUser && selectedExportFormat != .pdf
+                let shouldWatermark = ExportWatermarkManager.shared.shouldAppendWatermark(isProUser: storeKit.isProUser) && selectedExportFormat != .pdf
                 try TiledImageRenderer.renderStitchedImageToFile(
                     session: session,
                     annotations: annotations,

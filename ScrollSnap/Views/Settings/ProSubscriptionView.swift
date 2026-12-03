@@ -62,10 +62,10 @@ public struct ProSubscriptionView: View {
                                     .foregroundStyle(Color.accentColor)
                                 
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("永久会员已激活")
+                                    Text(storeKit.currentTier == .lifetimePro ? "永久会员已激活" : "年度会员已激活")
                                         .font(.system(.subheadline, design: .rounded).weight(.bold))
                                         .foregroundStyle(.primary)
-                                    Text("享有无限制长截图拼接、接缝微调与无水印导出")
+                                    Text("已解锁无限次拼接、无水印、无损 PNG 与 PDF 导出")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -98,26 +98,26 @@ public struct ProSubscriptionView: View {
                             perkRow(
                                 icon: "photo.on.rectangle.angled",
                                 tint: .accentColor,
-                                title: "无限长截图拼接",
-                                detail: "每日不限拼图次数，支持超长无损长截图导出"
+                                title: "无限次拼接与提取",
+                                detail: "不限每日次数，随时拼接截图、录屏与网页（免费版每日 2 次）"
                             )
                             perkRow(
-                                icon: "arrow.up.and.down",
+                                icon: "checkmark.seal",
                                 tint: .accentColor,
-                                title: "接缝微调与原图对比",
-                                detail: "滑动微调接缝位置，支持重影与前后对比"
+                                title: "自动去除导出水印",
+                                detail: "保存与分享长图干净无底部签名，可在设置中自由开关"
                             )
                             perkRow(
-                                icon: "eye.slash",
+                                icon: "doc.richtext",
                                 tint: .accentColor,
-                                title: "自由打码与画笔标注",
-                                detail: "自由手绘模糊、马赛克、涂黑遮挡与文字批注"
+                                title: "无损 PNG 与 PDF 导出",
+                                detail: "解锁超清无损 PNG 及多页可翻页 PDF 文档导出格式"
                             )
                             perkRow(
                                 icon: "square.grid.3x3",
                                 tint: .accentColor,
-                                title: "九宫格社交切图",
-                                detail: "长图一键切九宫格，微信朋友圈免压缩发图"
+                                title: "完整编辑与切图工具",
+                                detail: "调接缝、隐私打码、画笔标注与九宫格切图全支持"
                             )
                         }
                     }

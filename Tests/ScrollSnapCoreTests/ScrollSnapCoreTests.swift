@@ -1041,16 +1041,22 @@ final class ScrollSnapCoreTests: XCTestCase {
     func testSubscriptionTiersPricingAndPrivileges() {
         XCTAssertEqual(SubscriptionTier.freeTier.dailyFreeLimit, 2)
         XCTAssertFalse(SubscriptionTier.freeTier.allowsPDFAndLosslessExport)
+        XCTAssertTrue(SubscriptionTier.freeTier.allowsFullAnnotationSuite)
+        XCTAssertTrue(SubscriptionTier.freeTier.allowsSocialNineGridSlicing)
         
         XCTAssertEqual(SubscriptionTier.annualPro.title, "年度会员")
         XCTAssertEqual(SubscriptionTier.annualPro.priceDisplayText, "¥3.00 / 年")
         XCTAssertEqual(SubscriptionTier.annualPro.dailyFreeLimit, Int.max)
         XCTAssertTrue(SubscriptionTier.annualPro.allowsPDFAndLosslessExport)
+        XCTAssertTrue(SubscriptionTier.annualPro.allowsFullAnnotationSuite)
+        XCTAssertTrue(SubscriptionTier.annualPro.allowsSocialNineGridSlicing)
         
         XCTAssertEqual(SubscriptionTier.lifetimePro.title, "永久会员")
         XCTAssertEqual(SubscriptionTier.lifetimePro.priceDisplayText, "¥18.00 永久买断")
         XCTAssertEqual(SubscriptionTier.lifetimePro.dailyFreeLimit, Int.max)
         XCTAssertTrue(SubscriptionTier.lifetimePro.allowsPDFAndLosslessExport)
+        XCTAssertTrue(SubscriptionTier.lifetimePro.allowsFullAnnotationSuite)
+        XCTAssertTrue(SubscriptionTier.lifetimePro.allowsSocialNineGridSlicing)
     }
     
     func testPreparedSliceAnalysisMatchesUncachedOverlapExactly() {

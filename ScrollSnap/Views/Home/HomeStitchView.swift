@@ -426,6 +426,10 @@ public struct HomeStitchView: View {
             subtitle: url.host ?? url.absoluteString,
             actionTitle: "整页直出",
             onAction: {
+                guard quotaManager.canStitch() else {
+                    isShowingPaywall = true
+                    return
+                }
                 self.webCaptureInitialURL = url
                 self.isShowingWebCapture = true
             },
@@ -553,60 +557,96 @@ public struct HomeStitchView: View {
         }
     }
     
+    private var hasStitchQuota: Bool {
+        storeKit.isProUser || quotaManager.remainingDailyFreeStitches > 0
+    }
+    
+    private var screenshotPickerCardContent: some View {
+        HStack(spacing: 16) {
+            LiquidGlassIconPod(
+                systemName: "photo.on.rectangle.angled",
+                tint: Color.accentColor,
+                size: 46,
+                cornerRadius: ScrollSnapTheme.Radius.md
+            )
+            
+            VStack(alignment: .leading, spacing: 4) {
+                Text("选择截图拼接")
+                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                    .foregroundStyle(.primary)
+                Text("从相册选择连续截图自动拼接")
+                    .font(ScrollSnapTheme.FontToken.captionHint)
+                    .foregroundStyle(.secondary)
+            }
+            
+            Spacer()
+            
+            Image(systemName: "chevron.right")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.tertiary)
+                .padding(.trailing, 4)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .scrollSnapCard(radius: ScrollSnapTheme.Radius.lg)
+    }
+    
+    private var videoPickerCardContent: some View {
+        actionCard(
+            title: "录屏转长图",
+            subtitle: "相册视频自动提取",
+            iconName: "film.stack.fill",
+            tint: Color.accentColor
+        )
+    }
+    
     private var coreActionsGrid: some View {
         VStack(spacing: 12) {
-            // Main Hero Action Card: Photos Picker
-            PhotosPicker(
-                selection: $selectedPhotoItems,
-                matching: .screenshots,
-                photoLibrary: .shared()
-            ) {
-                HStack(spacing: 16) {
-                    LiquidGlassIconPod(
-                        systemName: "photo.on.rectangle.angled",
-                        tint: Color.accentColor,
-                        size: 46,
-                        cornerRadius: ScrollSnapTheme.Radius.md
-                    )
-                    
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("选择截图拼接")
-                            .font(.system(size: 17, weight: .bold, design: .rounded))
-                            .foregroundStyle(.primary)
-                        Text("从相册选择连续截图自动拼接")
-                            .font(ScrollSnapTheme.FontToken.captionHint)
-                            .foregroundStyle(.secondary)
-                    }
-                    
-                    Spacer()
-                    
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                        .padding(.trailing, 4)
+            // Main Hero Action Card: Photos Picker (gated when daily free quota exhausted)
+            if hasStitchQuota {
+                PhotosPicker(
+                    selection: $selectedPhotoItems,
+                    matching: .screenshots,
+                    photoLibrary: .shared()
+                ) {
+                    screenshotPickerCardContent
                 }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .scrollSnapCard(radius: ScrollSnapTheme.Radius.lg)
+                .buttonStyle(ScrollSnapButtonStyle.bouncy)
+            } else {
+                Button {
+                    guard quotaManager.canStitch() else {
+                        isShowingPaywall = true
+                        return
+                    }
+                } label: {
+                    screenshotPickerCardContent
+                }
+                .buttonStyle(ScrollSnapButtonStyle.bouncy)
             }
-            .buttonStyle(ScrollSnapButtonStyle.bouncy)
             
             // Sub Actions Row 1: Real Tools (录屏转长图 & 网页长截图)
             HStack(spacing: 10) {
-                // Screen Recording Video Picker
-                PhotosPicker(
-                    selection: $selectedVideoPickerItems,
-                    matching: .videos,
-                    photoLibrary: .shared()
-                ) {
-                    actionCard(
-                        title: "录屏转长图",
-                        subtitle: "相册视频自动提取",
-                        iconName: "film.stack.fill",
-                        tint: Color.accentColor
-                    )
+                // Screen Recording Video Picker (gated when daily free quota exhausted)
+                if hasStitchQuota {
+                    PhotosPicker(
+                        selection: $selectedVideoPickerItems,
+                        matching: .videos,
+                        photoLibrary: .shared()
+                    ) {
+                        videoPickerCardContent
+                    }
+                    .buttonStyle(ScrollSnapButtonStyle.bouncy)
+                } else {
+                    Button {
+                        guard quotaManager.canStitch() else {
+                            isShowingPaywall = true
+                            return
+                        }
+                    } label: {
+                        videoPickerCardContent
+                    }
+                    .buttonStyle(ScrollSnapButtonStyle.bouncy)
                 }
-                .buttonStyle(ScrollSnapButtonStyle.bouncy)
                 
                 // Web Page Capture
                 Button {
@@ -1195,7 +1235,9 @@ public struct HomeStitchView: View {
                     try? FileManager.default.removeItem(at: tempOutput)
                 }
                 let isPro = await MainActor.run { self.storeKit.isProUser }
-                let shouldWatermark = ExportWatermarkManager.shared.isWatermarkEnabled && !isPro
+                let shouldWatermark = await MainActor.run {
+                    ExportWatermarkManager.shared.shouldAppendWatermark(isProUser: isPro)
+                }
                 try TiledImageRenderer.renderStitchedImageToFile(
                     session: session,
                     outputURL: tempOutput,
@@ -1412,7 +1454,9 @@ public struct HomeStitchView: View {
                         try? FileManager.default.removeItem(at: tempOutput)
                     }
                     let isPro = await MainActor.run { self.storeKit.isProUser }
-                    let shouldWatermark = ExportWatermarkManager.shared.isWatermarkEnabled && !isPro
+                    let shouldWatermark = await MainActor.run {
+                        ExportWatermarkManager.shared.shouldAppendWatermark(isProUser: isPro)
+                    }
                     try TiledImageRenderer.renderStitchedImageToFile(
                         session: session,
                         outputURL: tempOutput,

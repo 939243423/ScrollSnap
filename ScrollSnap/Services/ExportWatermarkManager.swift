@@ -10,19 +10,25 @@ import UIKit
 public final class ExportWatermarkManager {
     public static let shared = ExportWatermarkManager()
     
-    private let keyIsWatermarkEnabled = "ScrollSnap_Export_IsWatermarkEnabled"
+    private let keyIsWatermarkEnabled = "ScrollSnap_Export_ProWatermarkEnabled"
     
+    /// Pro users default to watermark-free exports (false) unless they intentionally opt in.
     public var isWatermarkEnabled: Bool {
         get {
-            // Default to true if not set
             if UserDefaults.standard.object(forKey: keyIsWatermarkEnabled) == nil {
-                return true
+                return false
             }
             return UserDefaults.standard.bool(forKey: keyIsWatermarkEnabled)
         }
         set {
             UserDefaults.standard.set(newValue, forKey: keyIsWatermarkEnabled)
         }
+    }
+    
+    /// Free users always include the subtle ScrollSnap signature; Pro users follow their toggle preference.
+    public func shouldAppendWatermark(isProUser: Bool) -> Bool {
+        guard isProUser else { return true }
+        return isWatermarkEnabled
     }
     
     private init() {}

@@ -7,6 +7,7 @@ public final class StoreKitManager: ObservableObject {
     
     private let keyLocalProUnlocked = "ScrollSnap_IsLifetimeProUnlocked"
     private let keyLocalTier = "ScrollSnap_LocalTier"
+    private let keyDebugForceFree = "ScrollSnap_DebugForceFree"
     
     @Published public private(set) var isProUser: Bool = false
     @Published public private(set) var currentTier: SubscriptionTier = .freeTier
@@ -35,7 +36,12 @@ public final class StoreKitManager: ObservableObject {
     private var transactionListener: Task<Void, Never>?
     
     private init() {
-        if UserDefaults.standard.bool(forKey: keyLocalProUnlocked) {
+        #if DEBUG
+        let isDebugForcedFree = UserDefaults.standard.bool(forKey: keyDebugForceFree)
+        #else
+        let isDebugForcedFree = false
+        #endif
+        if !isDebugForcedFree && UserDefaults.standard.bool(forKey: keyLocalProUnlocked) {
             let savedRaw = UserDefaults.standard.string(forKey: keyLocalTier) ?? SubscriptionTier.lifetimePro.rawValue
             self.isProUser = true
             self.currentTier = SubscriptionTier(rawValue: savedRaw) ?? .lifetimePro
@@ -63,6 +69,14 @@ public final class StoreKitManager: ObservableObject {
     }
     
     public func updatePurchasedStatus() async {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: keyDebugForceFree) {
+            self.isProUser = false
+            self.currentTier = .freeTier
+            return
+        }
+        #endif
+        
         var foundTier: SubscriptionTier? = nil
         for await result in Transaction.currentEntitlements {
             if case .verified(let transaction) = result, transaction.revocationDate == nil {
@@ -129,6 +143,9 @@ public final class StoreKitManager: ObservableObject {
     }
     
     public func unlockLocally(tier: SubscriptionTier = .lifetimePro) {
+        #if DEBUG
+        UserDefaults.standard.set(false, forKey: keyDebugForceFree)
+        #endif
         UserDefaults.standard.set(true, forKey: keyLocalProUnlocked)
         UserDefaults.standard.set(tier.rawValue, forKey: keyLocalTier)
         self.isProUser = true
@@ -136,6 +153,9 @@ public final class StoreKitManager: ObservableObject {
     }
     
     public func resetToFree() {
+        #if DEBUG
+        UserDefaults.standard.set(true, forKey: keyDebugForceFree)
+        #endif
         UserDefaults.standard.set(false, forKey: keyLocalProUnlocked)
         UserDefaults.standard.removeObject(forKey: keyLocalTier)
         self.isProUser = false
@@ -155,6 +175,9 @@ public final class StoreKitManager: ObservableObject {
         switch result {
         case .success(let verification):
             if case .verified(let transaction) = verification {
+                #if DEBUG
+                UserDefaults.standard.set(false, forKey: keyDebugForceFree)
+                #endif
                 UserDefaults.standard.set(true, forKey: keyLocalProUnlocked)
                 await updatePurchasedStatus()
                 await transaction.finish()
@@ -169,6 +192,9 @@ public final class StoreKitManager: ObservableObject {
     }
     
     public func restorePurchases() async {
+        #if DEBUG
+        UserDefaults.standard.set(false, forKey: keyDebugForceFree)
+        #endif
         try? await AppStore.sync()
         await updatePurchasedStatus()
     }
