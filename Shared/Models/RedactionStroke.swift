@@ -100,7 +100,7 @@ public enum RedactionStyleChoice: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-public struct RedactionStroke: Codable, Identifiable, Sendable {
+public struct RedactionStroke: Codable, Identifiable, Equatable, Sendable {
     public var id: UUID
     public var points: [CGPoint]
     public var brushType: RedactionBrushType

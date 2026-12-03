@@ -6,7 +6,7 @@ public struct RedactionRegion: Codable, Identifiable, Hashable {
     public var relativeRect: CGRect // Normalized 0.0 - 1.0 within slice coordinates
     public var style: RedactionStyle
     
-    public enum RedactionStyle: String, Codable {
+    public enum RedactionStyle: String, Codable, Sendable {
         case pixelatedMosaic
         case blackout
         case frostedBlur

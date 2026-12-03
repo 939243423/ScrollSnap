@@ -113,259 +113,170 @@ public struct StitchEditorView: View {
     
     public var body: some View {
         NavigationStack {
-            ZStack(alignment: .bottom) {
-                // Main Interactive Canvas
-                canvasScrollView
-                
-                // Low Confidence Seam Warning Hint or Auto-Stitch Success Hint
-                if hasLowConfidenceSeams && !isDismissedConfidenceWarning && activeToolMode == nil {
-                    VStack {
-                        HStack(spacing: 8) {
-                            Image(systemName: "exclamationmark.circle.fill")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(Color.orange)
-                            Text(AppL10n.t("部分接缝重合度较低，可点击「调接缝」微调", "Some seams need a quick check—tap Seams to adjust"))
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Button(AppL10n.t("调接缝", "Seams")) {
-                                if let lowIdx = session.slices.dropFirst().firstIndex(where: { $0.confidence < 0.40 }) {
-                                    selectedSliceIndex = lowIdx
-                                }
-                                activeToolMode = .seamTuner
-                                isDismissedConfidenceWarning = true
-                                HapticFeedbackManager.shared.triggerSelection()
-                                if selectedSliceIndex > 0 && selectedSliceIndex < verticalLayouts.count {
-                                    let seamY = verticalLayouts[selectedSliceIndex].canvasY
-                                    scrollController.scrollTo(pointY: seamY, animated: true)
-                                }
-                            }
-                            .font(.system(size: 11, weight: .bold))
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 3.5)
-                            .background(Color.accentColor, in: Capsule())
-                            .foregroundStyle(.white)
-                            
-                            Button {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                                    isDismissedConfidenceWarning = true
-                                }
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(4)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
-                        .padding(.horizontal, 16)
-                        .padding(.top, 8)
-                        Spacer()
-                    }
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                } else if !hasLowConfidenceSeams && showAutoSuccessToast && activeToolMode == nil && session.slices.count > 1 {
-                    VStack {
-                        Spacer()
-                        HStack(spacing: 8) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(Color.green)
-                            Text(AppL10n.t("已对齐 \(session.slices.count - 1) 处接缝", "Aligned \(session.slices.count - 1) seams"))
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Button(AppL10n.t("调接缝", "Seams")) {
-                                activeToolMode = .seamTuner
-                                showAutoSuccessToast = false
-                                HapticFeedbackManager.shared.triggerSelection()
-                            }
-                            .font(.system(size: 11, weight: .semibold))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3.5)
-                            .background(Color.primary.opacity(0.06), in: Capsule())
-                            .foregroundStyle(.primary)
-                            
-                            Button {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                                    showAutoSuccessToast = false
-                                }
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(4)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 94)
-                    }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .task {
-                        try? await Task.sleep(nanoseconds: 3_500_000_000)
-                        withAnimation(.easeOut(duration: 0.3)) {
-                            showAutoSuccessToast = false
-                        }
-                    }
-                }
-                // Floating Quick Scrubber (Docked on Right Edge, only for long multi-screen stitches)
-                if session.presetMode != .horizontalCompare && session.totalEstimatedHeight > 3200 {
-                    VStack {
-                        Spacer()
-                        HStack {
-                            Spacer()
-                            CanvasMinimapView(controller: scrollController)
-                                .padding(.trailing, 2)
-                        }
-                        Spacer()
-                    }
-                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
-                    .allowsHitTesting(activeToolMode != .annotation && activeToolMode != .privacyBrush || canvasInteractionMode == .browse)
-                }
-                
-                // Floating Zoom Reset Pill (shown when zoomed in)
-                if canvasZoomScale > 1.1 {
-                    VStack {
-                        HStack {
-                            Button {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                                    canvasZoomScale = 1.0
-                                }
-                                HapticFeedbackManager.shared.triggerSelection()
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "arrow.down.right.and.arrow.up.left")
-                                        .font(.system(size: 10, weight: .bold))
-                                    Text(AppL10n.t("恢复原比例", "Reset Zoom"))
-                                        .font(.system(size: 11, weight: .semibold))
-                                }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(.ultraThinMaterial, in: Capsule())
-                                .foregroundStyle(.primary)
-                                .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.leading, 16)
-                            .padding(.top, 8)
-                            Spacer()
-                        }
-                        Spacer()
-                    }
-                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
-                }
-                
-                // Bottom Liquid Glass Floating Modular Control Bar
-                bottomLiquidControlBar
-                
-
-                // Copied to Clipboard Notification Toast
-                if isCopiedToClipboardToast {
-                    clipboardToastView
+            applyPresentationModifiers(to: editorMainContent)
+        }
+    }
+    
+    private var editorMainContent: some View {
+        ZStack(alignment: .bottom) {
+            // Main Interactive Canvas
+            canvasScrollView
+            
+            // Low Confidence Seam Warning Hint or Auto-Stitch Success Hint
+            seamStatusBannerOverlay
+            
+            // Floating Quick Scrubber (Docked on Right Edge, only for long multi-screen stitches)
+            quickScrubberOverlay
+            
+            // Floating Zoom Reset Pill (shown when zoomed in)
+            zoomResetPillOverlay
+            
+            // Bottom Liquid Glass Floating Modular Control Bar
+            bottomLiquidControlBar
+            
+            // Copied to Clipboard Notification Toast
+            if isCopiedToClipboardToast {
+                clipboardToastView
+            }
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle(session.slices.count > 1 ? AppL10n.t("长截图", "Stitch") : AppL10n.t("编辑", "Edit"))
+        .navigationBarTitleDisplayMode(.inline)
+        .scrollSnapLoadingHUD(isPresented: isProcessingToolAction, message: processingToolMessage)
+        .toolbar {
+            editorToolbarContent
+        }
+        .background {
+            Button("") {
+                handleUndoAction()
+            }
+            .keyboardShortcut("z", modifiers: .command)
+            .opacity(0)
+        }
+        .onAppear {
+            updateCachedLayouts()
+        }
+        .onChange(of: session.slices) { _, _ in
+            updateCachedLayouts()
+            hasUnexportedModifications = true
+        }
+        .onChange(of: annotations) { _, _ in
+            hasUnexportedModifications = true
+        }
+        .onChange(of: brushStrokes) { _, _ in
+            hasUnexportedModifications = true
+        }
+        .onDisappear {
+            if let url = exportedFileURL {
+                try? FileManager.default.removeItem(at: url)
+                exportedFileURL = nil
+            }
+            AppCacheManager.shared.cleanupSession(sessionId: session.id)
+            #if canImport(UIKit)
+            SliceImageCache.shared.removeAll()
+            #endif
+        }
+    }
+    
+    @ToolbarContentBuilder
+    private var editorToolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button(AppL10n.t("取消", "Cancel")) {
+                if hasUnexportedModifications {
+                    isShowingDiscardConfirm = true
+                } else {
+                    dismiss()
                 }
             }
-            .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle(session.slices.count > 1 ? AppL10n.t("长截图", "Stitch") : AppL10n.t("编辑", "Edit"))
-            .navigationBarTitleDisplayMode(.inline)
-            .scrollSnapLoadingHUD(isPresented: isProcessingToolAction, message: processingToolMessage)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(AppL10n.t("取消", "Cancel")) {
-                        if hasUnexportedModifications {
-                            isShowingDiscardConfirm = true
-                        } else {
-                            dismiss()
-                        }
+            .font(.body)
+            .keyboardShortcut(.escape, modifiers: [])
+        }
+        
+        ToolbarItem(placement: .topBarTrailing) {
+            Button {
+                saveDirectlyToAlbum()
+            } label: {
+                HStack(spacing: 4) {
+                    if isExporting {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Image(systemName: "arrow.down")
+                            .font(.system(size: 13, weight: .bold))
                     }
-                    .font(.body)
-                    .keyboardShortcut(.escape, modifiers: [])
+                    Text(AppL10n.t("保存", "Save"))
+                        .font(.system(size: 14, weight: .semibold))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
-                
-                ToolbarItem(placement: .topBarTrailing) {
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .tint(Color.accentColor)
+            .controlSize(.small)
+            .keyboardShortcut("s", modifiers: .command)
+            .accessibilityLabel(AppL10n.t("保存长截图到相册", "Save to Photos"))
+            .disabled(isExporting)
+        }
+        
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Section(AppL10n.t("常用操作", "Actions")) {
                     Button {
-                        saveDirectlyToAlbum()
+                        copyDirectlyToClipboard()
                     } label: {
-                        HStack(spacing: 4) {
-                            if isExporting {
-                                ProgressView()
-                                    .controlSize(.small)
+                        Label(AppL10n.t("复制长截图", "Copy Image"), systemImage: "doc.on.doc")
+                    }
+                    Button {
+                        copyDirectlyToClipboard(isWeChatSharing: true)
+                    } label: {
+                        Label(AppL10n.t("复制长图发微信", "Copy for Messaging"), systemImage: "paperplane")
+                    }
+                    Button {
+                        prepareAndOpenComparisonSheet()
+                    } label: {
+                        Label(AppL10n.t("对比原图", "Before & After"), systemImage: "rectangle.split.2x1")
+                    }
+                }
+                if !session.sourceAssetIdentifiers.isEmpty {
+                    Section(AppL10n.t("清理", "Cleanup")) {
+                        Button {
+                            saveDirectlyToAlbum(deleteOriginals: true)
+                        } label: {
+                            Label(AppL10n.t("存长图并删除原截图", "Save & Delete Originals"), systemImage: "trash.slash")
+                        }
+                    }
+                }
+                Section(AppL10n.t("更多导出格式", "Export Format")) {
+                    ForEach(ExportFormat.allCases) { format in
+                        let requiresPro = (format != .jpeg) && !storeKit.currentTier.allowsPDFAndLosslessExport
+                        Button {
+                            if requiresPro {
+                                isShowingPaywall = true
                             } else {
-                                Image(systemName: "arrow.down")
-                                    .font(.system(size: 13, weight: .bold))
+                                selectedExportFormat = format
+                                handleExportRequest()
                             }
-                            Text(AppL10n.t("保存", "Save"))
-                                .font(.system(size: 14, weight: .semibold))
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
+                        } label: {
+                            Label(
+                                requiresPro ? AppL10n.t("\(format.displayTitle) (会员)", "\(format.displayTitle) (Pro)") : format.displayTitle,
+                                systemImage: format == .pdf ? "doc.richtext" : "photo"
+                            )
                         }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .tint(Color.accentColor)
-                    .controlSize(.small)
-                    .keyboardShortcut("s", modifiers: .command)
-                    .accessibilityLabel(AppL10n.t("保存长截图到相册", "Save to Photos"))
-                    .disabled(isExporting)
                 }
-                
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Section(AppL10n.t("常用操作", "Actions")) {
-                            Button {
-                                copyDirectlyToClipboard()
-                            } label: {
-                                Label(AppL10n.t("复制长截图", "Copy Image"), systemImage: "doc.on.doc")
-                            }
-                            Button {
-                                copyDirectlyToClipboard(isWeChatSharing: true)
-                            } label: {
-                                Label(AppL10n.t("复制长图发微信", "Copy for Messaging"), systemImage: "paperplane")
-                            }
-                            Button {
-                                prepareAndOpenComparisonSheet()
-                            } label: {
-                                Label(AppL10n.t("对比原图", "Before & After"), systemImage: "rectangle.split.2x1")
-                            }
-                        }
-                        if !session.sourceAssetIdentifiers.isEmpty {
-                            Section(AppL10n.t("清理", "Cleanup")) {
-                                Button {
-                                    saveDirectlyToAlbum(deleteOriginals: true)
-                                } label: {
-                                    Label(AppL10n.t("存长图并删除原截图", "Save & Delete Originals"), systemImage: "trash.slash")
-                                }
-                            }
-                        }
-                        Section(AppL10n.t("更多导出格式", "Export Format")) {
-                            ForEach(ExportFormat.allCases) { format in
-                                let requiresPro = (format != .jpeg) && !storeKit.currentTier.allowsPDFAndLosslessExport
-                                Button {
-                                    if requiresPro {
-                                        isShowingPaywall = true
-                                    } else {
-                                        selectedExportFormat = format
-                                        handleExportRequest()
-                                    }
-                                } label: {
-                                    Label(
-                                        requiresPro ? AppL10n.t("\(format.displayTitle) (会员)", "\(format.displayTitle) (Pro)") : format.displayTitle,
-                                        systemImage: format == .pdf ? "doc.richtext" : "photo"
-                                    )
-                                }
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                    .accessibilityLabel(AppL10n.t("更多操作与导出格式", "More Options"))
-                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
             }
+            .accessibilityLabel(AppL10n.t("更多操作与导出格式", "More Options"))
+        }
+    }
+    
+    @ViewBuilder
+    private func applyPresentationModifiers<Content: View>(to content: Content) -> some View {
+        let sliceCount = generatedSlices.count
+        let savedMessage = AppL10n.t("已将长图拆解为 \(sliceCount) 张切片，可前往微信或小红书发布。", "Saved \(sliceCount) grid tiles to Photos, ready to post.")
+        content
             .confirmationDialog(AppL10n.t("当前有未保存的编辑", "Discard Unsaved Edits?"), isPresented: $isShowingDiscardConfirm, titleVisibility: .visible) {
                 Button(AppL10n.t("放弃并退出", "Discard Changes"), role: .destructive) {
                     dismiss()
@@ -410,38 +321,162 @@ public struct StitchEditorView: View {
             .alert(AppL10n.t("已保存到相册", "Saved to Photos"), isPresented: $isShowingSlicesSavedAlert) {
                 Button(AppL10n.t("好", "OK"), role: .cancel) {}
             } message: {
-                Text(AppL10n.t("已将长图拆解为 \(generatedSlices.count) 张切片，可前往微信或小红书发布。", "Saved \(generatedSlices.count) grid tiles to Photos, ready to post."))
+                Text(savedMessage)
             }
-            .background {
-                Button("") {
-                    handleUndoAction()
+    }
+    
+    // MARK: - Floating Overlays
+    
+    @ViewBuilder
+    private var seamStatusBannerOverlay: some View {
+        if hasLowConfidenceSeams && !isDismissedConfidenceWarning && activeToolMode == nil {
+            VStack {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.orange)
+                    Text(AppL10n.t("部分接缝重合度较低，可点击「调接缝」微调", "Some seams need a quick check—tap Seams to adjust"))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Button(AppL10n.t("调接缝", "Seams")) {
+                        if let lowIdx = session.slices.dropFirst().firstIndex(where: { $0.confidence < 0.40 }) {
+                            selectedSliceIndex = lowIdx
+                        }
+                        activeToolMode = .seamTuner
+                        isDismissedConfidenceWarning = true
+                        HapticFeedbackManager.shared.triggerSelection()
+                        if selectedSliceIndex > 0 && selectedSliceIndex < verticalLayouts.count {
+                            let seamY = verticalLayouts[selectedSliceIndex].canvasY
+                            scrollController.scrollTo(pointY: seamY, animated: true)
+                        }
+                    }
+                    .font(.system(size: 11, weight: .bold))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3.5)
+                    .background(Color.accentColor, in: Capsule())
+                    .foregroundStyle(.white)
+                    
+                    Button {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            isDismissedConfidenceWarning = true
+                        }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(4)
                 }
-                .keyboardShortcut("z", modifiers: .command)
-                .opacity(0)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                Spacer()
             }
-            .onAppear {
-                updateCachedLayouts()
-            }
-            .onChange(of: session.slices) { _, _ in
-                updateCachedLayouts()
-                hasUnexportedModifications = true
-            }
-            .onChange(of: annotations) { _, _ in
-                hasUnexportedModifications = true
-            }
-            .onChange(of: brushStrokes) { _, _ in
-                hasUnexportedModifications = true
-            }
-            .onDisappear {
-                if let url = exportedFileURL {
-                    try? FileManager.default.removeItem(at: url)
-                    exportedFileURL = nil
+            .transition(.move(edge: .top).combined(with: .opacity))
+        } else if !hasLowConfidenceSeams && showAutoSuccessToast && activeToolMode == nil && session.slices.count > 1 {
+            let seamCount = session.slices.count - 1
+            let alignedText = AppL10n.t("已对齐 \(seamCount) 处接缝", "Aligned \(seamCount) seams")
+            VStack {
+                Spacer()
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.green)
+                    Text(alignedText)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Button(AppL10n.t("调接缝", "Seams")) {
+                        activeToolMode = .seamTuner
+                        showAutoSuccessToast = false
+                        HapticFeedbackManager.shared.triggerSelection()
+                    }
+                    .font(.system(size: 11, weight: .semibold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3.5)
+                    .background(Color.primary.opacity(0.06), in: Capsule())
+                    .foregroundStyle(.primary)
+                    
+                    Button {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            showAutoSuccessToast = false
+                        }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(4)
                 }
-                AppCacheManager.shared.cleanupSession(sessionId: session.id)
-                #if canImport(UIKit)
-                SliceImageCache.shared.removeAll()
-                #endif
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 94)
             }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .task {
+                try? await Task.sleep(nanoseconds: 3_500_000_000)
+                withAnimation(.easeOut(duration: 0.3)) {
+                    showAutoSuccessToast = false
+                }
+            }
+        }
+    }
+    
+    @ViewBuilder
+    private var quickScrubberOverlay: some View {
+        if session.presetMode != .horizontalCompare && session.totalEstimatedHeight > 3200 {
+            VStack {
+                Spacer()
+                HStack {
+                    Spacer()
+                    CanvasMinimapView(controller: scrollController)
+                        .padding(.trailing, 2)
+                }
+                Spacer()
+            }
+            .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            .allowsHitTesting(activeToolMode != .annotation && activeToolMode != .privacyBrush || canvasInteractionMode == .browse)
+        }
+    }
+    
+    @ViewBuilder
+    private var zoomResetPillOverlay: some View {
+        if canvasZoomScale > 1.1 {
+            VStack {
+                HStack {
+                    Button {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            canvasZoomScale = 1.0
+                        }
+                        HapticFeedbackManager.shared.triggerSelection()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.down.right.and.arrow.up.left")
+                                .font(.system(size: 10, weight: .bold))
+                            Text(AppL10n.t("恢复原比例", "Reset Zoom"))
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .foregroundStyle(.primary)
+                        .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.leading, 16)
+                    .padding(.top, 8)
+                    Spacer()
+                }
+                Spacer()
+            }
+            .transition(.opacity.combined(with: .scale(scale: 0.9)))
         }
     }
     

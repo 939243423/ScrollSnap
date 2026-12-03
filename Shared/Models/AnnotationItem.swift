@@ -33,7 +33,7 @@ public enum AnnotationKind: String, Codable, Sendable {
     case mosaic
 }
 
-public struct AnnotationItem: Identifiable, Codable, Sendable {
+public struct AnnotationItem: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public var kind: AnnotationKind
     public var color: AnnotationColor
