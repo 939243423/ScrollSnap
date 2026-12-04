@@ -1133,13 +1133,101 @@ final class ScrollSnapCoreTests: XCTestCase {
         XCTAssertEqual(match.offset, expectedContentOverlap, accuracy: 4.0)
     }
     
+    func testBilibiliWithStaticAdBannerAndTabsCropsBelowStaticAdAndTabs() {
+        let width = 360
+        let height = 1000
+        // 0..300 playing video, 300..380 static ad card ("限时权益价"), 380..455 static tabs ("简介|评论"), 455..920 scrolling comments
+        let commentStart = 455
+        let bottomBarStart = 920
+        let scrollOffset = 175
+        
+        guard let img1 = makeSplitMediaFrame(
+            width: width,
+            height: height,
+            videoSeed: 19,
+            commentStart: commentStart,
+            bottomBarStart: bottomBarStart,
+            commentScrollOffset: 0,
+            staticAdStart: 300
+        ),
+        let img2 = makeSplitMediaFrame(
+            width: width,
+            height: height,
+            videoSeed: 113,
+            commentStart: commentStart,
+            bottomBarStart: bottomBarStart,
+            commentScrollOffset: scrollOffset,
+            staticAdStart: 300
+        ) else {
+            XCTFail("Failed to construct Bilibili split-media test frames")
+            return
+        }
+        
+        let zone = ImageOverlapDetector.detectAdaptiveScrollZone(topImage: img1, bottomImage: img2)
+        XCTAssertTrue(zone.isSplitScreenMedia)
+        XCTAssertEqual(zone.scenario, .splitMedia)
+        // Must isolate both playing video (0..300) AND static ad + tabs (300..455)
+        XCTAssertGreaterThanOrEqual(zone.topAnchorHeight, 440.0)
+        XCTAssertLessThanOrEqual(zone.topAnchorHeight, 490.0)
+        
+        let match = ImageOverlapDetector.findOverlap(
+            topSlice: img1,
+            bottomSlice: img2,
+            topSliceTopCrop: 0,
+            topSliceBottomCrop: zone.bottomAnchorHeight,
+            bottomSliceTopCrop: zone.topAnchorHeight,
+            bottomSliceBottomCrop: 0
+        )
+        let expectedOverlap = CGFloat(height - scrollOffset) - zone.bottomAnchorHeight - zone.topAnchorHeight
+        XCTAssertGreaterThan(match.confidence, 0.75)
+        XCTAssertEqual(match.offset, expectedOverlap, accuracy: 5.0)
+    }
+    
+    func testInstagramReelsCommentsCropsBottomEmojiReactionBarAndInputBox() {
+        let width = 360
+        let height = 1000
+        // 0..330 playing reel, 330..390 sheet header, 390..870 comments, 870..920 static emoji reaction bar, 920..1000 input box
+        let commentStart = 390
+        let emojiBarStart = 870
+        let scrollOffset = 160
+        
+        guard let img1 = makeSplitMediaFrame(
+            width: width,
+            height: height,
+            videoSeed: 23,
+            commentStart: commentStart,
+            bottomBarStart: emojiBarStart,
+            commentScrollOffset: 0,
+            staticAdStart: 330
+        ),
+        let img2 = makeSplitMediaFrame(
+            width: width,
+            height: height,
+            videoSeed: 89,
+            commentStart: commentStart,
+            bottomBarStart: emojiBarStart,
+            commentScrollOffset: scrollOffset,
+            staticAdStart: 330
+        ) else {
+            XCTFail("Failed to construct Instagram Reels test frames")
+            return
+        }
+        
+        let zone = ImageOverlapDetector.detectAdaptiveScrollZone(topImage: img1, bottomImage: img2)
+        XCTAssertTrue(zone.isSplitScreenMedia)
+        // Must crop static top sheet header (~390) AND bottom emoji bar + input box (>= 115px)
+        XCTAssertGreaterThanOrEqual(zone.topAnchorHeight, 375.0)
+        XCTAssertGreaterThanOrEqual(zone.bottomAnchorHeight, 115.0)
+    }
+    
     private func makeSplitMediaFrame(
         width: Int,
         height: Int,
         videoSeed: Int,
         commentStart: Int,
         bottomBarStart: Int,
-        commentScrollOffset: Int
+        commentScrollOffset: Int,
+        staticAdStart: Int = 340
     ) -> CGImage? {
         let colorSpace = CGColorSpaceCreateDeviceRGB()
         var pixels = [UInt8](repeating: 248, count: width * height * 4)
@@ -1150,16 +1238,20 @@ final class ScrollSnapCoreTests: XCTestCase {
                 if y < 44 {
                     // Static status bar
                     v = (x % 40 < 8) ? 60 : 245
-                } else if y < 340 {
+                } else if y < staticAdStart {
                     // Playing video region: changes dramatically with videoSeed
                     let wave = ((y * 7 + x * 13 + videoSeed * 53) % 190) + 30
                     v = UInt8(wave & 0xFF)
                 } else if y < commentStart {
-                    // Sticky "简介 | 评论" tab bar
-                    v = (y == commentStart - 2) ? 180 : ((x > 40 && x < 180 && y > 356 && y < 374) ? 50 : 250)
+                    // Static middle ad banner + sticky tabs ("简介 | 评论" / filter chips)
+                    let isAdRow = (y > staticAdStart + 16 && y < staticAdStart + 58 && x > 24 && x < width - 24)
+                    let isTabRow = (y > commentStart - 34 && y < commentStart - 12 && x > 32 && x < 240)
+                    v = (y == commentStart - 2) ? 175 : ((isAdRow || isTabRow) ? 95 : 250)
                 } else if y >= bottomBarStart {
-                    // Static bottom input bar
-                    v = (x > 20 && x < width - 20 && y > bottomBarStart + 14 && y < height - 18) ? 232 : 252
+                    // Static bottom emoji reaction bar + input bar
+                    let isEmojiRow = (y >= bottomBarStart + 8 && y < bottomBarStart + 32 && x % 44 > 10 && x % 44 < 34)
+                    let isInputBox = (y >= bottomBarStart + 44 && y < height - 18 && x > 20 && x < width - 20)
+                    v = isEmojiRow ? 80 : (isInputBox ? 226 : 252)
                 } else {
                     // Scrolling comment list
                     let worldY = y + commentScrollOffset

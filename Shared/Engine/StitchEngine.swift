@@ -173,14 +173,7 @@ public final class StitchEngine {
                 var detectedScenario: AppLayoutScenario = .generalScroll
                 
                 if loadedSlices.count >= 2 && (presetMode != .movieSubtitles && presetMode != .horizontalCompare) {
-                    let count = loadedSlices.count
-                    var probeSampleIndices: [Int] = Array(0..<min(count, 5))
-                    if count > 6 {
-                        let mid = (count - 1) / 2
-                        for idx in [mid, mid + 1, count - 2, count - 1] where idx >= 0 && idx < count && !probeSampleIndices.contains(idx) {
-                            probeSampleIndices.append(idx)
-                        }
-                    }
+                    let probeSampleIndices = Self.distributedSampleIndices(count: loadedSlices.count)
                     let sampledSlices = probeSampleIndices.map { loadedSlices[$0] }
                     let preparedSamples = sampledSlices.compactMap { getPrepared($0) }
                     let consensusZone: ScrollZoneDetectionResult
@@ -554,11 +547,12 @@ public final class StitchEngine {
     ) -> [(path: String, image: CGImage)] {
         guard slices.count >= 3 else { return slices }
         
-        let sampleCount = min(slices.count, 5)
-        let preparedSamples = (0..<sampleCount).compactMap { preparedLookup(slices[$0]) }
+        let sampleIndices = distributedSampleIndices(count: slices.count)
+        let sampled = sampleIndices.map { slices[$0] }
+        let preparedSamples = sampled.compactMap { preparedLookup($0) }
         let consensusZone = preparedSamples.count >= 2
             ? ImageOverlapDetector.detectConsensusScrollZone(preparedSlices: preparedSamples)
-            : ImageOverlapDetector.detectConsensusScrollZone(slices: slices.map(\.image))
+            : ImageOverlapDetector.detectConsensusScrollZone(slices: sampled.map(\.image))
         let topCrop = consensusZone.topAnchorHeight
         let bottomCrop = consensusZone.bottomAnchorHeight
         
@@ -613,5 +607,17 @@ public final class StitchEngine {
         }
         
         return selected.count >= 2 ? selected : slices
+    }
+    
+    /// Picks distributed front, middle, and late slice indices for consensus scroll-zone sampling.
+    private static func distributedSampleIndices(count: Int) -> [Int] {
+        var indices = Array(0..<min(count, 5))
+        if count > 6 {
+            let mid = (count - 1) / 2
+            for idx in [mid, mid + 1, count - 2, count - 1] where idx >= 0 && idx < count && !indices.contains(idx) {
+                indices.append(idx)
+            }
+        }
+        return indices
     }
 }
