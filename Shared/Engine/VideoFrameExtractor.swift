@@ -94,6 +94,10 @@ public final class VideoFrameExtractor {
                     if zone.isSplitScreenMedia && zone.confidence >= 0.70 {
                         break
                     }
+                    // Normal full-screen feed/chat matched crisply: skip remaining probe pairs just like baseline path
+                    if !zone.isSplitScreenMedia && zone.confidence >= 0.78 && zone.scrollVelocityEstimate > 10 {
+                        break
+                    }
                 }
             }
             
