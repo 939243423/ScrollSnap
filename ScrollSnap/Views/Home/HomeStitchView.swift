@@ -899,6 +899,7 @@ public struct HomeStitchView: View {
     
     @MainActor
     private func updateStitchProgress(_ value: Double?, message: String) {
+        guard isProcessingStitch else { return }
         self.processingProgress = value
         self.processingStatusMessage = message
     }

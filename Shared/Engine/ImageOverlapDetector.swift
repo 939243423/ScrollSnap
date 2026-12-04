@@ -456,31 +456,40 @@ public final class ImageOverlapDetector {
         let minOverlapRows = max(15, Int(Double(H) * 0.022))
         let maxD = max(minD, yBot - yTop - minOverlapRows)
         
-        // Precompute per-row static difference in-place to identify moving content vs static chat wallpaper / widgets
+        // Precompute per-row static difference, duplicate check, and per-cell static flags in O(H * numCols)
         var rowStaticDiff = [Double](repeating: 0.0, count: H)
-        for y in 0..<H {
-            let off = y * numCols
-            var sSum = 0
-            for m in 0..<numCols {
-                sSum += abs(Int(topFP.samples[off + m]) - Int(botFP.samples[off + m]))
-            }
-            rowStaticDiff[y] = Double(sSum) / Double(numCols)
-        }
-        
-        // Early Duplicate Check (identical screenshots taken accidentally without scrolling):
+        var staticPixelFlags = [UInt8](repeating: 0, count: H * numCols)
         var dupDiffSum = 0
         var dupTexturedRows = 0
-        for y in yTop..<yBot {
-            let isTextured = (topFP.rowVariance[y] > 3.5 || botFP.rowVariance[y] > 3.5)
-            if isTextured {
-                let off = y * numCols
-                var rowDiff = 0
-                for m in 0..<numCols {
-                    let diff = abs(Int(topFP.samples[off + m]) - Int(botFP.samples[off + m]))
-                    rowDiff += min(diff, 60)
-                }
-                dupDiffSum += rowDiff
+        var totalTexturedInZone = 0
+        var totalMovingTexturedInZone = 0
+        var isTexturedRow = [UInt8](repeating: 0, count: H)
+        var isMovingRow = [UInt8](repeating: 0, count: H)
+        
+        for y in 0..<H {
+            let off = y * numCols
+            let textured = (topFP.rowVariance[y] > 3.5 || botFP.rowVariance[y] > 3.5)
+            if textured { isTexturedRow[y] = 1 }
+            
+            var sSum = 0
+            var rowDupClamped = 0
+            for m in 0..<numCols {
+                let d = abs(Int(topFP.samples[off + m]) - Int(botFP.samples[off + m]))
+                sSum += d
+                if d <= 3 { staticPixelFlags[off + m] = 1 }
+                if textured { rowDupClamped += (d < 60 ? d : 60) }
+            }
+            let rDiff = Double(sSum) / Double(numCols)
+            rowStaticDiff[y] = rDiff
+            if rDiff > 4.5 { isMovingRow[y] = 1 }
+            
+            if y >= yTop && y < yBot && textured {
+                dupDiffSum += rowDupClamped
                 dupTexturedRows += 1
+                totalTexturedInZone += 1
+                if rDiff > 4.5 {
+                    totalMovingTexturedInZone += 1
+                }
             }
         }
         if dupTexturedRows >= 3 {
@@ -490,90 +499,81 @@ public final class ImageOverlapDetector {
             }
         }
         
-        var totalTexturedInZone = 0
-        var totalMovingTexturedInZone = 0
-        for y in yTop..<yBot {
-            if topFP.rowVariance[y] > 3.5 || botFP.rowVariance[y] > 3.5 {
-                totalTexturedInZone += 1
-                if rowStaticDiff[y] > 4.5 {
-                    totalMovingTexturedInZone += 1
-                }
-            }
-        }
-        
         var bestD = 0
         var minScore = Double.greatestFiniteMagnitude
         
-        // Forward scroll search: content in topFP at y moved to botFP at y - d
-        for d in minD...maxD {
-            let K = yBot - yTop - d
-            guard K >= minOverlapRows else { continue }
-            
-            var movingTexturedSum: Int = 0
-            var movingTexturedRows: Int = 0
-            var texturedSum: Int = 0
-            var texturedRows: Int = 0
-            var totalSum: Int = 0
-            
-            for k in 0..<K {
-                let yA = yTop + d + k
-                let yB = yTop + k
-                
-                let offA = yA * numCols
-                let offB = yB * numCols
-                
-                let isTextured = (topFP.rowVariance[yA] > 3.5 || botFP.rowVariance[yB] > 3.5)
-                let isMovingRow = (rowStaticDiff[yA] > 4.5 || rowStaticDiff[yB] > 4.5)
-                var rowDiff: Int = 0
-                for m in 0..<numCols {
-                    let diff = abs(Int(topFP.samples[offA + m]) - Int(botFP.samples[offB + m]))
-                    let clamped = min(diff, 60) // Huber robust clamping against avatars/badges
-                    // Stationary-pixel dampening: pixels identical at BOTH in-place positions (custom chat wallpaper / floating button)
-                    // get reduced weight (25%) so moving text/bubbles lock accurately over textured backgrounds.
-                    let staticA = abs(Int(topFP.samples[offA + m]) - Int(botFP.samples[offA + m]))
-                    let staticB = abs(Int(topFP.samples[offB + m]) - Int(botFP.samples[offB + m]))
-                    if staticA <= 3 && staticB <= 3 && clamped > 6 {
-                        rowDiff += (clamped >> 2)
-                    } else {
-                        rowDiff += clamped
-                    }
-                }
-                
-                totalSum += rowDiff
-                if isTextured {
-                    texturedSum += rowDiff
-                    texturedRows += 1
-                    if isMovingRow {
-                        movingTexturedSum += rowDiff
-                        movingTexturedRows += 1
-                    }
-                }
-            }
-            
-            let effectiveScore: Double
-            if totalMovingTexturedInZone >= 3 && movingTexturedRows >= 3 {
-                let meanDiff = Double(movingTexturedSum) / Double(movingTexturedRows * numCols)
-                let textureSupport = min(1.0, Double(movingTexturedRows) / Double(max(3, totalMovingTexturedInZone)))
-                effectiveScore = meanDiff - (textureSupport * 1.0)
-            } else if texturedRows >= 3 {
-                let meanDiff = Double(texturedSum) / Double(texturedRows * numCols)
-                let textureSupport = min(1.0, Double(texturedRows) / Double(max(3, totalTexturedInZone)))
-                effectiveScore = meanDiff - (textureSupport * 0.8)
-            } else {
-                // Texture deficiency penalty: blank wallpaper overlap CANNOT falsely beat real content
-                effectiveScore = (Double(totalSum) / Double(K * numCols)) + 15.0
-            }
-            
-            var velocityPenalty = 0.0
-            if let expected = expectedDisplacement {
-                let dist = abs(CGFloat(d) - expected)
-                velocityPenalty = Double(dist / 50.0) * 0.15
-            }
-            
-            let totalScore = effectiveScore + velocityPenalty
-            if totalScore < minScore {
-                minScore = totalScore
+        // Stage 1: Coarse sweep (stride 2) collecting top candidate valleys
+        var topValleys: [(d: Int, score: Double)] = []
+        var d = minD
+        while d <= maxD {
+            let score = scoreDisplacementCandidate(
+                d: d,
+                yTop: yTop,
+                yBot: yBot,
+                numCols: numCols,
+                minOverlapRows: minOverlapRows,
+                totalTexturedInZone: totalTexturedInZone,
+                totalMovingTexturedInZone: totalMovingTexturedInZone,
+                topSamples: topFP.samples,
+                botSamples: botFP.samples,
+                staticPixelFlags: staticPixelFlags,
+                isTexturedRow: isTexturedRow,
+                isMovingRow: isMovingRow,
+                expectedDisplacement: expectedDisplacement
+            )
+            if score < minScore {
+                minScore = score
                 bestD = d
+            }
+            if score.isFinite {
+                if let existingIdx = topValleys.firstIndex(where: { abs($0.d - d) <= 4 }) {
+                    if score < topValleys[existingIdx].score {
+                        topValleys[existingIdx] = (d, score)
+                    }
+                } else if topValleys.count < 4 {
+                    topValleys.append((d, score))
+                } else if let worstIdx = topValleys.indices.max(by: { topValleys[$0].score < topValleys[$1].score }),
+                          score < topValleys[worstIdx].score {
+                    topValleys[worstIdx] = (d, score)
+                }
+            }
+            d += 2
+        }
+        
+        var refineCenters: [Int] = topValleys.map(\.d)
+        if (maxD - minD) % 2 != 0 {
+            refineCenters.append(maxD)
+        }
+        if let expected = expectedDisplacement {
+            refineCenters.append(max(minD, min(maxD, Int(round(expected)))))
+        }
+        
+        // Stage 2: Exact single-row refinement around top coarse valleys
+        var evaluated = Set<Int>()
+        for center in refineCenters {
+            let lo = max(minD, center - 2)
+            let hi = min(maxD, center + 2)
+            for candD in lo...hi {
+                guard evaluated.insert(candD).inserted else { continue }
+                let score = scoreDisplacementCandidate(
+                    d: candD,
+                    yTop: yTop,
+                    yBot: yBot,
+                    numCols: numCols,
+                    minOverlapRows: minOverlapRows,
+                    totalTexturedInZone: totalTexturedInZone,
+                    totalMovingTexturedInZone: totalMovingTexturedInZone,
+                    topSamples: topFP.samples,
+                    botSamples: botFP.samples,
+                    staticPixelFlags: staticPixelFlags,
+                    isTexturedRow: isTexturedRow,
+                    isMovingRow: isMovingRow,
+                    expectedDisplacement: expectedDisplacement
+                )
+                if score < minScore {
+                    minScore = score
+                    bestD = candD
+                }
             }
         }
         
@@ -585,6 +585,95 @@ public final class ImageOverlapDetector {
         }
         
         return (CGFloat(bestD), forwardConfidence, minScore)
+    }
+    
+    /// Evaluates a single candidate row displacement `d` using unsafe buffer pointers for high speed in Debug & Release builds.
+    @inline(__always)
+    private static func scoreDisplacementCandidate(
+        d: Int,
+        yTop: Int,
+        yBot: Int,
+        numCols: Int,
+        minOverlapRows: Int,
+        totalTexturedInZone: Int,
+        totalMovingTexturedInZone: Int,
+        topSamples: [UInt8],
+        botSamples: [UInt8],
+        staticPixelFlags: [UInt8],
+        isTexturedRow: [UInt8],
+        isMovingRow: [UInt8],
+        expectedDisplacement: CGFloat?
+    ) -> Double {
+        let K = yBot - yTop - d
+        guard K >= minOverlapRows else { return .greatestFiniteMagnitude }
+        
+        var movingTexturedSum: Int = 0
+        var movingTexturedRows: Int = 0
+        var texturedSum: Int = 0
+        var texturedRows: Int = 0
+        var totalSum: Int = 0
+        let needAllRows = (totalTexturedInZone < 3)
+        
+        topSamples.withUnsafeBufferPointer { topPtr in
+            botSamples.withUnsafeBufferPointer { botPtr in
+                staticPixelFlags.withUnsafeBufferPointer { staticPtr in
+                    guard let tBase = topPtr.baseAddress,
+                          let bBase = botPtr.baseAddress,
+                          let sBase = staticPtr.baseAddress else { return }
+                    for k in 0..<K {
+                        let yA = yTop + d + k
+                        let yB = yTop + k
+                        let textured = (isTexturedRow[yA] != 0 || isTexturedRow[yB] != 0)
+                        if !textured && !needAllRows { continue }
+                        
+                        let offA = yA * numCols
+                        let offB = yB * numCols
+                        let moving = (isMovingRow[yA] != 0 || isMovingRow[yB] != 0)
+                        
+                        var rowDiff: Int = 0
+                        for m in 0..<numCols {
+                            let diff = abs(Int(tBase[offA + m]) - Int(bBase[offB + m]))
+                            let clamped = diff < 60 ? diff : 60
+                            if sBase[offB + m] != 0 && clamped > 6 {
+                                rowDiff += (clamped >> 2)
+                            } else {
+                                rowDiff += clamped
+                            }
+                        }
+                        
+                        totalSum += rowDiff
+                        if textured {
+                            texturedSum += rowDiff
+                            texturedRows += 1
+                            if moving {
+                                movingTexturedSum += rowDiff
+                                movingTexturedRows += 1
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        let effectiveScore: Double
+        if totalMovingTexturedInZone >= 3 && movingTexturedRows >= 3 {
+            let meanDiff = Double(movingTexturedSum) / Double(movingTexturedRows * numCols)
+            let textureSupport = min(1.0, Double(movingTexturedRows) / Double(max(3, totalMovingTexturedInZone)))
+            effectiveScore = meanDiff - (textureSupport * 1.0)
+        } else if texturedRows >= 3 {
+            let meanDiff = Double(texturedSum) / Double(texturedRows * numCols)
+            let textureSupport = min(1.0, Double(texturedRows) / Double(max(3, totalTexturedInZone)))
+            effectiveScore = meanDiff - (textureSupport * 0.8)
+        } else {
+            effectiveScore = (Double(totalSum) / Double(K * numCols)) + 15.0
+        }
+        
+        var velocityPenalty = 0.0
+        if let expected = expectedDisplacement {
+            let dist = abs(CGFloat(d) - expected)
+            velocityPenalty = Double(dist / 50.0) * 0.15
+        }
+        return effectiveScore + velocityPenalty
     }
     
     /// Computes average clamped row SAD between topFP[y + d] and botFP[y] over textured rows in [yStart ..< yEnd].
@@ -639,9 +728,23 @@ public final class ImageOverlapDetector {
             expectedDisplacement: expectedDisplacement
         )
         
-        // Fast path: static chrome already cleanly isolated extended media (>19% H), or full-zone match is crisp & valid
-        if baseTopChrome > Int(Double(H) * 0.19) && baseMatch.confidence >= 0.72 {
-            return (baseMatch.displacement, baseMatch.confidence, baseTopChrome, baseBotChrome, true)
+        // Fast path: static chrome already isolated split-media (>19% H), OR full-screen match is crisp & upper band agrees cleanly
+        if baseMatch.confidence >= 0.72 {
+            if baseTopChrome > Int(Double(H) * 0.19) {
+                return (baseMatch.displacement, baseMatch.confidence, baseTopChrome, baseBotChrome, true)
+            }
+            let baseDInt = max(0, Int(round(baseMatch.displacement)))
+            let upperBand = evaluateBandRowDiff(
+                topFP: topFP,
+                botFP: botFP,
+                yStart: max(baseTopChrome, Int(Double(H) * 0.06)),
+                yEnd: Int(Double(H) * 0.34),
+                d: baseDInt
+            )
+            let upperMaxDiff = baseDInt == 0 ? 8.0 : 11.5
+            if upperBand.texturedRows < 3 || upperBand.meanDiff <= upperMaxDiff {
+                return (baseMatch.displacement, baseMatch.confidence, baseTopChrome, baseBotChrome, false)
+            }
         }
         
         // Check if lower scrollable band (38%-91% / 46%-91%) aligns significantly better than full screen,
@@ -1204,6 +1307,27 @@ public final class ImageOverlapDetector {
     }
     
     // MARK: - Scenario & Scroll Zone Detection Entry Point
+    
+    /// Fast displacement estimate for redundant-frame filtering using known static chrome bounds.
+    /// Avoids re-running full chrome detection or split-media searches on normal frames.
+    public static func estimateActiveDisplacement(
+        topPrepared: PreparedSliceAnalysis,
+        bottomPrepared: PreparedSliceAnalysis,
+        topChromePx: CGFloat,
+        bottomChromePx: CGFloat
+    ) -> (displacementPx: CGFloat, confidence: Double) {
+        let H = min(topPrepared.fingerprint.height, bottomPrepared.fingerprint.height)
+        guard H > 40 else { return (0, 0) }
+        let topRows = max(0, min(H / 2, Int(ceil(topChromePx / topPrepared.buffer.scaleY))))
+        let botRows = max(0, min(H / 3, Int(ceil(bottomChromePx / topPrepared.buffer.scaleY))))
+        let match = findDisplacementCandidate(
+            topFP: topPrepared.fingerprint,
+            botFP: bottomPrepared.fingerprint,
+            topChrome: topRows,
+            botChrome: botRows
+        )
+        return (match.displacement * topPrepared.buffer.scaleY, match.confidence)
+    }
     
     /// Detects top navigation bars, split-screen video note players, and bottom input/tab bars using prepared buffers
     public static func detectAdaptiveScrollZone(

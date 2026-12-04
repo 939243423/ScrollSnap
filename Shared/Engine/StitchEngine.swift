@@ -148,7 +148,9 @@ public final class StitchEngine {
                 // Never discard user-selected manual screenshots from photo library!
                 if source == .replayKitBroadcast && (presetMode != .movieSubtitles && presetMode != .horizontalCompare) {
                     onProgress?(0.36, AppL10n.t("正在过滤重复静止画面...", "Filtering duplicate frames..."))
-                    loadedSlices = Self.filterRedundantFrames(slices: loadedSlices, preparedLookup: getPrepared)
+                    loadedSlices = Self.filterRedundantFrames(slices: loadedSlices, preparedLookup: getPrepared) { ratio in
+                        onProgress?(0.36 + 0.07 * ratio, AppL10n.t("正在过滤重复静止画面...", "Filtering duplicate frames..."))
+                    }
                 }
                 
                 // Session Persistence Isolation:
@@ -161,7 +163,7 @@ public final class StitchEngine {
                 )
                 
                 // Adaptive Scroll Zone Analysis:
-                // Evaluates multiple adjacent slice pairs to achieve consensus on fixed and scrolling zones
+                // Evaluates distributed slice pairs to achieve consensus on fixed and scrolling zones
                 var detectedTopBar: CGFloat = 0
                 var detectedBottomBar: CGFloat = 0
                 var isSplitScreenMedia: Bool = false
@@ -171,12 +173,21 @@ public final class StitchEngine {
                 var detectedScenario: AppLayoutScenario = .generalScroll
                 
                 if loadedSlices.count >= 2 && (presetMode != .movieSubtitles && presetMode != .horizontalCompare) {
-                    let preparedSamples = loadedSlices.compactMap { getPrepared($0) }
+                    let count = loadedSlices.count
+                    var probeSampleIndices: [Int] = Array(0..<min(count, 5))
+                    if count > 6 {
+                        let mid = (count - 1) / 2
+                        for idx in [mid, mid + 1, count - 2, count - 1] where idx >= 0 && idx < count && !probeSampleIndices.contains(idx) {
+                            probeSampleIndices.append(idx)
+                        }
+                    }
+                    let sampledSlices = probeSampleIndices.map { loadedSlices[$0] }
+                    let preparedSamples = sampledSlices.compactMap { getPrepared($0) }
                     let consensusZone: ScrollZoneDetectionResult
                     if preparedSamples.count >= 2 {
                         consensusZone = ImageOverlapDetector.detectConsensusScrollZone(preparedSlices: preparedSamples)
                     } else {
-                        consensusZone = ImageOverlapDetector.detectConsensusScrollZone(slices: loadedSlices.map(\.image))
+                        consensusZone = ImageOverlapDetector.detectConsensusScrollZone(slices: sampledSlices.map(\.image))
                     }
                     detectedTopBar = consensusZone.topAnchorHeight
                     detectedBottomBar = consensusZone.bottomAnchorHeight
@@ -538,7 +549,8 @@ public final class StitchEngine {
     
     static func filterRedundantFrames(
         slices: [(path: String, image: CGImage)],
-        preparedLookup: ((path: String, image: CGImage)) -> PreparedSliceAnalysis?
+        preparedLookup: ((path: String, image: CGImage)) -> PreparedSliceAnalysis?,
+        onStepProgress: ((Double) -> Void)? = nil
     ) -> [(path: String, image: CGImage)] {
         guard slices.count >= 3 else { return slices }
         
@@ -553,32 +565,41 @@ public final class StitchEngine {
         var selected: [(path: String, image: CGImage)] = []
         var currentCandidate = slices[0]
         selected.append(currentCandidate)
+        let denom = max(1, slices.count - 1)
         
         for i in 1..<slices.count {
             let nextSlice = slices[i]
             let h = CGFloat(currentCandidate.image.height)
             
-            // Fast downscaled scroll displacement analysis reusing prepared grayscale buffers
-            let zone: ScrollZoneDetectionResult
+            // Fast single-pass displacement check using consensus crop bounds instead of repeating full chrome + split search
+            let displacement: CGFloat
+            let confidence: Double
             if let prepA = preparedLookup(currentCandidate),
                let prepB = preparedLookup(nextSlice) {
-                zone = ImageOverlapDetector.detectAdaptiveScrollZone(
+                let fast = ImageOverlapDetector.estimateActiveDisplacement(
                     topPrepared: prepA,
-                    bottomPrepared: prepB
+                    bottomPrepared: prepB,
+                    topChromePx: topCrop,
+                    bottomChromePx: bottomCrop
                 )
+                displacement = fast.displacementPx
+                confidence = fast.confidence
             } else {
-                zone = ImageOverlapDetector.detectAdaptiveScrollZone(
+                let zone = ImageOverlapDetector.detectAdaptiveScrollZone(
                     topImage: currentCandidate.image,
                     bottomImage: nextSlice.image
                 )
+                displacement = zone.scrollVelocityEstimate
+                confidence = zone.confidence
             }
             
+            onStepProgress?(Double(i) / Double(denom))
+            
             let activeHeight = max(1.0, h - topCrop - bottomCrop)
-            let displacement = zone.scrollVelocityEstimate
             let displacementRatio = displacement / activeHeight
             
             // Only drop if it is an identical stationary frame (no scroll movement at all in active zone, e.g. pause during recording)
-            if displacementRatio < 0.03 && displacement < 25 && zone.confidence > 0.75 {
+            if displacementRatio < 0.03 && displacement < 25 && confidence > 0.75 {
                 // If ending frame has subtle forward settling (4..24px), replace the last slice so the final view
                 // extends to the true bottom without creating a duplicated slice
                 if i == slices.count - 1 && displacement > 4 && !selected.isEmpty {
