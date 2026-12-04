@@ -145,8 +145,9 @@ public final class VideoFrameExtractor {
         selectedTimes.append(currentCandidate.time)
         
         let probeHeight = 360.0
-        let targetDisplacement = probeHeight * 0.45 // Ideal 45% scroll movement (55% overlap)
-        let maxDisplacement = probeHeight * 0.70    // Upper limit before overlap is broken
+        let activeHeightPt = probeHeight * max(0.25, 1.0 - activeTopRatio - activeBottomRatio)
+        let targetDisplacement = activeHeightPt * 0.45 // Ideal 45% active-zone scroll movement (~55% overlap)
+        let maxDisplacement = activeHeightPt * 0.68    // Safe upper limit before overlap breaks in narrow comment drawers
         
         var i = 1
         while i < candidates.count && selectedTimes.count < maxKeyframes {
@@ -255,6 +256,7 @@ public final class VideoFrameExtractor {
     private struct CandidateFrameSignature {
         let time: CMTime
         let numCols: Int
+        let fullHeight: Int
         let activeRows: Int
         let samples: [UInt8]       // numCols * activeRows
         let rowVariances: [Double] // activeRows
@@ -341,6 +343,7 @@ public final class VideoFrameExtractor {
         return CandidateFrameSignature(
             time: time,
             numCols: numCols,
+            fullHeight: fullHeight,
             activeRows: activeRows,
             samples: samples,
             rowVariances: variances,
@@ -470,7 +473,7 @@ public final class VideoFrameExtractor {
             subpixelShift -= delta
         }
         
-        let scale = probeHeight / Double(subLen)
+        let scale = probeHeight / Double(max(1, sigA.fullHeight))
         let confidence: Double
         if minScore < 25.0 {
             confidence = max(0.40, min(1.0, 1.0 - (minScore / 28.0)))

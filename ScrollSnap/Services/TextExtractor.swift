@@ -20,53 +20,50 @@ public final class TextExtractor: ObservableObject {
     
     private init() {}
     
-    /// Extracts all text in reading order from top to bottom
+    /// Extracts all text in reading order from top to bottom off the main thread.
     public func extractFullText(from image: UIImage) async -> (plainText: String, blocks: [RecognizedTextBlock]) {
         guard let cgImage = image.cgImage else { return ("", []) }
         isExtracting = true
         defer { isExtracting = false }
         
-        return await withCheckedContinuation { continuation in
-            let request = VNRecognizeTextRequest { request, error in
-                guard error == nil, let observations = request.results as? [VNRecognizedTextObservation] else {
-                    continuation.resume(returning: ("", []))
-                    return
-                }
-                
-                var blocks: [RecognizedTextBlock] = []
-                for obs in observations {
-                    guard let topCandidate = obs.topCandidates(1).first else { continue }
-                    let rect = CGRect(
-                        x: obs.boundingBox.minX,
-                        y: 1.0 - obs.boundingBox.maxY,
-                        width: obs.boundingBox.width,
-                        height: obs.boundingBox.height
-                    )
-                    blocks.append(RecognizedTextBlock(
-                        text: topCandidate.string,
-                        relativeRect: rect,
-                        confidence: topCandidate.confidence
-                    ))
-                }
-                
-                // Sort top to bottom in chronological reading order
-                blocks.sort(by: { $0.relativeRect.minY < $1.relativeRect.minY })
-                let combinedText = blocks.map { $0.text }.joined(separator: "\n")
-                
-                continuation.resume(returning: (combinedText, blocks))
-            }
-            
-            request.recognitionLevel = .accurate
-            request.usesCPUOnly = false
-            request.recognitionLanguages = ["zh-Hans", "zh-Hant", "en-US"]
-            
-            let handler = VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:])
-            do {
-                try handler.perform([request])
-            } catch {
-                continuation.resume(returning: ("", []))
+        let result = await Task.detached(priority: .userInitiated) {
+            Self.extractFullTextSync(from: cgImage)
+        }.value
+        self.lastExtractedText = result.plainText
+        return result
+    }
+    
+    private nonisolated static func extractFullTextSync(from cgImage: CGImage) -> (plainText: String, blocks: [RecognizedTextBlock]) {
+        var blocks: [RecognizedTextBlock] = []
+        let request = VNRecognizeTextRequest { request, error in
+            guard error == nil, let observations = request.results as? [VNRecognizedTextObservation] else { return }
+            for obs in observations {
+                guard let topCandidate = obs.topCandidates(1).first else { continue }
+                let rect = CGRect(
+                    x: obs.boundingBox.minX,
+                    y: 1.0 - obs.boundingBox.maxY,
+                    width: obs.boundingBox.width,
+                    height: obs.boundingBox.height
+                )
+                blocks.append(RecognizedTextBlock(
+                    text: topCandidate.string,
+                    relativeRect: rect,
+                    confidence: topCandidate.confidence
+                ))
             }
         }
+        
+        request.recognitionLevel = .accurate
+        request.usesCPUOnly = false
+        request.recognitionLanguages = ["zh-Hans", "zh-Hant", "en-US"]
+        
+        let handler = VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:])
+        try? handler.perform([request])
+        
+        // Sort top to bottom in chronological reading order
+        blocks.sort(by: { $0.relativeRect.minY < $1.relativeRect.minY })
+        let combinedText = blocks.map { $0.text }.joined(separator: "\n")
+        return (combinedText, blocks)
     }
 }
 #endif

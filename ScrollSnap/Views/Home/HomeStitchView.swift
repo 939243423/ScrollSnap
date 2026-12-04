@@ -128,7 +128,9 @@ public struct HomeStitchView: View {
             }
             .sheet(item: $activeSessionToEdit, onDismiss: {
                 refreshCompletedStitches()
-                AppCacheManager.shared.clearTemporaryCache()
+                Task.detached(priority: .utility) {
+                    AppCacheManager.shared.cleanupStaleCacheOnStartup(minAgeSeconds: 1800)
+                }
             }) { session in
                 StitchEditorView(session: session)
             }

@@ -1848,12 +1848,15 @@ public struct StitchEditorView: View {
     // Split Curtain Comparison Preparation
     private func prepareAndOpenComparisonSheet() {
         HapticFeedbackManager.shared.triggerSelection()
-        Task {
+        let sessionSnapshot = session
+        let annotationsSnapshot = annotations
+        let brushSnapshot = brushStrokes
+        Task.detached(priority: .userInitiated) {
             let tempAfter = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
             try? TiledImageRenderer.renderStitchedImageToFile(
-                session: session,
-                annotations: annotations,
-                brushStrokes: brushStrokes,
+                session: sessionSnapshot,
+                annotations: annotationsSnapshot,
+                brushStrokes: brushSnapshot,
                 outputURL: tempAfter,
                 format: .jpeg,
                 quality: 0.90
@@ -1864,9 +1867,9 @@ public struct StitchEditorView: View {
             // Generate real un-cropped stacked "Before" image to visually demonstrate duplicate nav bar removal
             var beforeImg: UIImage?
             #if canImport(UIKit)
-            let canvasWidth = session.slices.first?.originalWidth ?? 393
+            let canvasWidth = sessionSnapshot.slices.first?.originalWidth ?? 393
             var rawTotalHeight: CGFloat = 0
-            for slice in session.slices {
+            for slice in sessionSnapshot.slices {
                 rawTotalHeight += slice.originalHeight
             }
             let format = UIGraphicsImageRendererFormat.default()
@@ -1876,9 +1879,9 @@ public struct StitchEditorView: View {
             let widthScale = previewWidth / max(1.0, canvasWidth)
             let rawMaxHeight = min(rawTotalHeight * widthScale, 8192.0)
             let renderer = UIGraphicsImageRenderer(size: CGSize(width: previewWidth, height: rawMaxHeight), format: format)
-            let rawStackedData = renderer.jpegData(withCompressionQuality: 0.82) { ctx in
+            let rawStackedData = renderer.jpegData(withCompressionQuality: 0.82) { _ in
                 var yOffset: CGFloat = 0
-                for slice in session.slices {
+                for slice in sessionSnapshot.slices {
                     guard let fileURL = SharedStore.shared.resolveFileURL(relativePath: slice.relativeFilePath),
                           let img = UIImage(contentsOfFile: fileURL.path) else { continue }
                     let scaledH = slice.originalHeight * widthScale
@@ -1903,30 +1906,28 @@ public struct StitchEditorView: View {
         guard !isProcessingToolAction else { return }
         processingToolMessage = AppL10n.t("正在识别敏感信息...", "Detecting sensitive info...")
         isProcessingToolAction = true
-        Task {
-            defer {
-                Task { @MainActor in self.isProcessingToolAction = false }
-            }
+        let sessionSnapshot = session
+        Task.detached(priority: .userInitiated) {
             let tempOutput = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
             defer { try? FileManager.default.removeItem(at: tempOutput) }
             try? TiledImageRenderer.renderStitchedImageToFile(
-                session: session,
+                session: sessionSnapshot,
                 outputURL: tempOutput,
                 format: .jpeg
             )
             
-            if let image = UIImage(contentsOfFile: tempOutput.path) {
-                let autoMosaics = await privacySanitizer.detectSensitiveRegions(in: image)
-                await MainActor.run {
-                    if autoMosaics.isEmpty {
-                        self.toastMessage = AppL10n.t("未检测到头像或号码等信息", "No avatars or phone numbers detected")
-                    } else {
-                        self.annotations.append(contentsOf: autoMosaics)
-                        self.toastMessage = AppL10n.t("已遮挡 \(autoMosaics.count) 处敏感信息", "Redacted \(autoMosaics.count) sensitive regions")
-                    }
-                    HapticFeedbackManager.shared.triggerSnap()
-                    showToast()
+            let image = UIImage(contentsOfFile: tempOutput.path)
+            let autoMosaics = image != nil ? await PrivacySanitizer.shared.detectSensitiveRegions(in: image!) : []
+            await MainActor.run {
+                self.isProcessingToolAction = false
+                if image == nil || autoMosaics.isEmpty {
+                    self.toastMessage = AppL10n.t("未检测到头像或号码等信息", "No avatars or phone numbers detected")
+                } else {
+                    self.annotations.append(contentsOf: autoMosaics)
+                    self.toastMessage = AppL10n.t("已遮挡 \(autoMosaics.count) 处敏感信息", "Redacted \(autoMosaics.count) sensitive regions")
                 }
+                HapticFeedbackManager.shared.triggerSnap()
+                showToast()
             }
         }
     }
@@ -1936,25 +1937,28 @@ public struct StitchEditorView: View {
         guard !isProcessingToolAction else { return }
         processingToolMessage = AppL10n.t("正在提取长图文字...", "Extracting text...")
         isProcessingToolAction = true
-        Task {
-            defer {
-                Task { @MainActor in self.isProcessingToolAction = false }
-            }
+        let sessionSnapshot = session
+        Task.detached(priority: .userInitiated) {
             let tempOutput = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
             defer { try? FileManager.default.removeItem(at: tempOutput) }
             try? TiledImageRenderer.renderStitchedImageToFile(
-                session: session,
+                session: sessionSnapshot,
                 outputURL: tempOutput,
                 format: .jpeg
             )
             
             if let image = UIImage(contentsOfFile: tempOutput.path) {
-                let result = await textExtractor.extractFullText(from: image)
+                let result = await TextExtractor.shared.extractFullText(from: image)
                 await MainActor.run {
+                    self.isProcessingToolAction = false
                     self.extractedFullText = result.plainText
                     UIPasteboard.general.string = result.plainText
                     self.isShowingTextExtractorSheet = true
                     HapticFeedbackManager.shared.triggerSnap()
+                }
+            } else {
+                await MainActor.run {
+                    self.isProcessingToolAction = false
                 }
             }
         }
@@ -1963,22 +1967,29 @@ public struct StitchEditorView: View {
     private func triggerSlicePreview() {
         guard !session.slices.isEmpty else { return }
         isSlicing = true
+        let sessionSnapshot = session
+        let annotationsSnapshot = annotations
+        let brushSnapshot = brushStrokes
+        let isPro = storeKit.isProUser
+        let sliceCount = selectedSlicePreset.rawValue
         
-        Task {
+        Task.detached(priority: .userInitiated) {
             let tempOutput = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
             defer { try? FileManager.default.removeItem(at: tempOutput) }
-            let shouldWatermark = ExportWatermarkManager.shared.shouldAppendWatermark(isProUser: storeKit.isProUser)
+            let shouldWatermark = await MainActor.run {
+                ExportWatermarkManager.shared.shouldAppendWatermark(isProUser: isPro)
+            }
             try? TiledImageRenderer.renderStitchedImageToFile(
-                session: session,
-                annotations: annotations,
-                brushStrokes: brushStrokes,
+                session: sessionSnapshot,
+                annotations: annotationsSnapshot,
+                brushStrokes: brushSnapshot,
                 outputURL: tempOutput,
                 format: .jpeg,
                 isWatermarkAppended: shouldWatermark
             )
             
             if let image = UIImage(contentsOfFile: tempOutput.path) {
-                let slices = ImageSlicer.shared.sliceImage(image: image, count: selectedSlicePreset.rawValue)
+                let slices = ImageSlicer.shared.sliceImage(image: image, count: sliceCount)
                 await MainActor.run {
                     self.generatedSlices = slices
                     self.isSlicing = false
@@ -2026,25 +2037,31 @@ public struct StitchEditorView: View {
         }
         
         isExporting = true
-        Task {
+        let sessionSnapshot = session
+        let annotationsSnapshot = annotations
+        let brushSnapshot = brushStrokes
+        let isPro = storeKit.isProUser
+        
+        Task.detached(priority: .userInitiated) {
             let tempOutput = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
             defer { try? FileManager.default.removeItem(at: tempOutput) }
             do {
-                let shouldWatermark = ExportWatermarkManager.shared.shouldAppendWatermark(isProUser: storeKit.isProUser)
+                let shouldWatermark = await MainActor.run {
+                    ExportWatermarkManager.shared.shouldAppendWatermark(isProUser: isPro)
+                }
                 try TiledImageRenderer.renderStitchedImageToFile(
-                    session: session,
-                    annotations: annotations,
-                    brushStrokes: brushStrokes,
+                    session: sessionSnapshot,
+                    annotations: annotationsSnapshot,
+                    brushStrokes: brushSnapshot,
                     outputURL: tempOutput,
                     format: .jpeg,
                     isWatermarkAppended: shouldWatermark
                 )
                 
                 if let image = UIImage(contentsOfFile: tempOutput.path) {
-                    UIPasteboard.general.image = image
-                    quotaManager.recordStitchUsage()
-                    
                     await MainActor.run {
+                        UIPasteboard.general.image = image
+                        self.quotaManager.recordStitchUsage()
                         self.isExporting = false
                         self.hasUnexportedModifications = false
                         HapticFeedbackManager.shared.triggerSnap()
@@ -2135,15 +2152,21 @@ public struct StitchEditorView: View {
         
         isExporting = true
         let tempOutput = FileManager.default.temporaryDirectory.appendingPathComponent("ScrollSnap_\(Int(Date().timeIntervalSince1970)).jpg")
+        let sessionSnapshot = session
+        let annotationsSnapshot = annotations
+        let brushSnapshot = brushStrokes
+        let isPro = storeKit.isProUser
         
-        Task {
+        Task.detached(priority: .userInitiated) {
             defer { try? FileManager.default.removeItem(at: tempOutput) }
             do {
-                let shouldWatermark = ExportWatermarkManager.shared.shouldAppendWatermark(isProUser: storeKit.isProUser)
+                let shouldWatermark = await MainActor.run {
+                    ExportWatermarkManager.shared.shouldAppendWatermark(isProUser: isPro)
+                }
                 try TiledImageRenderer.renderStitchedImageToFile(
-                    session: session,
-                    annotations: annotations,
-                    brushStrokes: brushStrokes,
+                    session: sessionSnapshot,
+                    annotations: annotationsSnapshot,
+                    brushStrokes: brushSnapshot,
                     outputURL: tempOutput,
                     format: .jpeg,
                     quality: 0.95,
@@ -2161,8 +2184,8 @@ public struct StitchEditorView: View {
                 }
                 
                 // If requested to delete original source assets
-                if deleteOriginals && !session.sourceAssetIdentifiers.isEmpty {
-                    let assets = PHAsset.fetchAssets(withLocalIdentifiers: session.sourceAssetIdentifiers, options: nil)
+                if deleteOriginals && !sessionSnapshot.sourceAssetIdentifiers.isEmpty {
+                    let assets = PHAsset.fetchAssets(withLocalIdentifiers: sessionSnapshot.sourceAssetIdentifiers, options: nil)
                     var toDelete: [PHAsset] = []
                     assets.enumerateObjects { asset, _, _ in
                         toDelete.append(asset)
@@ -2175,16 +2198,15 @@ public struct StitchEditorView: View {
                 }
                 #endif
                 
-                quotaManager.recordStitchUsage()
-                
                 await MainActor.run {
+                    self.quotaManager.recordStitchUsage()
                     self.isExporting = false
                     self.hasUnexportedModifications = false
                     HapticFeedbackManager.shared.triggerSnap()
                     SoundEffectManager.shared.playShutter()
                     StoreReviewManager.shared.recordSuccessfulExport()
                     self.toastMessage = deleteOriginals
-                        ? AppL10n.t("已保存长图，并已删除 \(session.sourceAssetIdentifiers.count) 张原截图", "Saved and deleted \(session.sourceAssetIdentifiers.count) originals")
+                        ? AppL10n.t("已保存长图，并已删除 \(sessionSnapshot.sourceAssetIdentifiers.count) 张原截图", "Saved and deleted \(sessionSnapshot.sourceAssetIdentifiers.count) originals")
                         : AppL10n.t("已保存长图至相册", "Saved to Photos")
                     showToast()
                 }
@@ -2209,30 +2231,36 @@ public struct StitchEditorView: View {
         }
         
         isExporting = true
-        let ext = selectedExportFormat.fileExtension
+        let exportFormat = selectedExportFormat
+        let ext = exportFormat.fileExtension
         let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("ScrollSnap_\(Int(Date().timeIntervalSince1970)).\(ext)")
+        let sessionSnapshot = session
+        let annotationsSnapshot = annotations
+        let brushSnapshot = brushStrokes
+        let isPro = storeKit.isProUser
         
-        Task {
+        Task.detached(priority: .userInitiated) {
             do {
-                let shouldWatermark = ExportWatermarkManager.shared.shouldAppendWatermark(isProUser: storeKit.isProUser) && selectedExportFormat != .pdf
+                let shouldWatermark = await MainActor.run {
+                    ExportWatermarkManager.shared.shouldAppendWatermark(isProUser: isPro)
+                } && exportFormat != .pdf
                 try TiledImageRenderer.renderStitchedImageToFile(
-                    session: session,
-                    annotations: annotations,
-                    brushStrokes: brushStrokes,
+                    session: sessionSnapshot,
+                    annotations: annotationsSnapshot,
+                    brushStrokes: brushSnapshot,
                     outputURL: outputURL,
-                    format: selectedExportFormat,
+                    format: exportFormat,
                     isWatermarkAppended: shouldWatermark
                 )
                 
                 #if canImport(UIKit)
-                if selectedExportFormat != .pdf, let data = try? Data(contentsOf: outputURL) {
+                if exportFormat != .pdf, let data = try? Data(contentsOf: outputURL) {
                     SharedStore.shared.saveCompletedStitch(data: data)
                 }
                 #endif
                 
-                quotaManager.recordStitchUsage()
-                
                 await MainActor.run {
+                    self.quotaManager.recordStitchUsage()
                     self.exportedFileURL = outputURL
                     self.isExporting = false
                     self.hasUnexportedModifications = false
