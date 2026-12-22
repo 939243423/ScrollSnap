@@ -1220,6 +1220,25 @@ final class ScrollSnapCoreTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(zone.bottomAnchorHeight, 115.0)
     }
     
+    func testNormalizeEndCapsAfterReorderFixesPromotedAndDemotedSlices() {
+        let s0 = StitchItem(relativeFilePath: "s0.jpg", originalWidth: 1170, originalHeight: 2532, topCropInset: 0, bottomCropInset: 240, calculatedOverlapWithPrevious: 0)
+        let s1 = StitchItem(relativeFilePath: "s1.jpg", originalWidth: 1170, originalHeight: 2532, topCropInset: 264, bottomCropInset: 240, calculatedOverlapWithPrevious: 400)
+        let s2 = StitchItem(relativeFilePath: "s2.jpg", originalWidth: 1170, originalHeight: 2532, topCropInset: 264, bottomCropInset: 0, calculatedOverlapWithPrevious: 400)
+        
+        var session = StitchSession(presetMode: .chatRecord, slices: [s0, s1, s2])
+        // Simulate swapping slice 0 & slice 1, and swapping last slice into middle
+        session.slices.swapAt(0, 1)
+        session.slices.swapAt(1, 2)
+        StitchEngine.normalizeEndCapsAfterOrderChange(in: &session)
+        
+        XCTAssertEqual(session.slices[0].topCropInset, 0)
+        XCTAssertEqual(session.slices[0].bottomCropInset, 240)
+        XCTAssertEqual(session.slices[1].topCropInset, 264)
+        XCTAssertEqual(session.slices[1].bottomCropInset, 240)
+        XCTAssertEqual(session.slices[2].topCropInset, 264)
+        XCTAssertEqual(session.slices[2].bottomCropInset, 0)
+    }
+    
     private func makeSplitMediaFrame(
         width: Int,
         height: Int,

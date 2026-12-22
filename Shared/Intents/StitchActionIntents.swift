@@ -20,9 +20,7 @@ public struct CopyRecentStitchIntent: AppIntent {
     
     public func perform() async throws -> some IntentResult & ReturnsValue<String> {
         #if canImport(UIKit)
-        let dir = AppGroupConstants.completedStitchesDirectory
-        if let items = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]),
-           let latest = items.sorted(by: { ($0.path) > ($1.path) }).first,
+        if let latest = SharedStore.shared.latestCompletedStitchURL(),
            let image = UIImage(contentsOfFile: latest.path) {
             await MainActor.run {
                 UIPasteboard.general.image = image
@@ -56,22 +54,23 @@ public struct QuickStitchRecentScreenshotsIntent: AppIntent {
             let session = try await StitchEngine.shared.stitchSlices(
                 fileRelativePaths: broadcastSlices,
                 source: .replayKitBroadcast,
-                presetMode: .chatRecord
+                presetMode: .smartAuto
             )
             
-            let dir = AppGroupConstants.completedStitchesDirectory
-            let outURL = dir.appendingPathComponent("Stitch_Broadcast_\(Int(Date().timeIntervalSince1970)).jpg")
+            let outURL = FileManager.default.temporaryDirectory.appendingPathComponent("Stitch_Broadcast_\(UUID().uuidString).jpg")
+            defer { try? FileManager.default.removeItem(at: outURL) }
             try TiledImageRenderer.renderStitchedImageToFile(session: session, outputURL: outURL)
             
+            if let jpegData = try? Data(contentsOf: outURL) {
+                SharedStore.shared.saveCompletedStitch(data: jpegData)
+            }
             if let image = UIImage(contentsOfFile: outURL.path) {
                 await MainActor.run {
                     UIPasteboard.general.image = image
                 }
-                #if canImport(Photos)
-                try? await PHPhotoLibrary.shared().performChanges {
-                    PHAssetChangeRequest.creationRequestForAsset(from: image)
-                }
-                #endif
+            }
+            try? await PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: outURL)
             }
             SharedStore.shared.resetActiveBroadcastSession()
             SharedStore.shared.notifyWidgetReloadDebounced()
@@ -121,22 +120,23 @@ public struct QuickStitchRecentScreenshotsIntent: AppIntent {
         let session = try await StitchEngine.shared.stitchSlices(
             fileRelativePaths: paths,
             source: .photoLibrary,
-            presetMode: .chatRecord
+            presetMode: .smartAuto
         )
         
-        let dir = AppGroupConstants.completedStitchesDirectory
-        let outURL = dir.appendingPathComponent("Stitch_Quick_\(Int(Date().timeIntervalSince1970)).jpg")
+        let outURL = FileManager.default.temporaryDirectory.appendingPathComponent("Stitch_Quick_\(UUID().uuidString).jpg")
+        defer { try? FileManager.default.removeItem(at: outURL) }
         try TiledImageRenderer.renderStitchedImageToFile(session: session, outputURL: outURL)
         
+        if let jpegData = try? Data(contentsOf: outURL) {
+            SharedStore.shared.saveCompletedStitch(data: jpegData)
+        }
         if let image = UIImage(contentsOfFile: outURL.path) {
             await MainActor.run {
                 UIPasteboard.general.image = image
             }
-            #if canImport(Photos)
-            try? await PHPhotoLibrary.shared().performChanges {
-                PHAssetChangeRequest.creationRequestForAsset(from: image)
-            }
-            #endif
+        }
+        try? await PHPhotoLibrary.shared().performChanges {
+            PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: outURL)
         }
         SharedStore.shared.notifyWidgetReloadDebounced()
         return .result(dialog: "\(AppL10n.t("已拼接 \(paths.count) 张截图，并保存至相册与剪贴板", "Stitched \(paths.count) screenshots and saved to Photos and Clipboard"))")

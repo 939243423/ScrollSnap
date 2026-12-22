@@ -412,6 +412,79 @@ public final class StitchEngine {
     
     // MARK: - Interactive Recomputation & Slice Management
     
+    /// Normalizes top/bottom bar crops after slices are reordered or deleted so a promoted middle slice loses
+    /// its top crop at index 0, a demoted former first/last slice inherits sibling crops, and the final slice keeps its footer.
+    public static func normalizeEndCapsAfterOrderChange(in session: inout StitchSession) {
+        let count = session.slices.count
+        guard count > 0 else { return }
+        
+        if session.presetMode == .continuousFeed || session.presetMode == .horizontalCompare {
+            for i in 0..<count {
+                session.slices[i].topCropInset = 0
+                session.slices[i].bottomCropInset = 0
+            }
+            return
+        }
+        
+        let refTop = session.slices.map(\.topCropInset).filter { $0 > 0 }.sorted().first
+            ?? (session.presetMode == .webArticle ? 240.0 : 0.0)
+        let refBottom = session.slices.map(\.bottomCropInset).filter { $0 > 0 }.sorted().first
+            ?? (session.presetMode == .webArticle ? 160.0 : 0.0)
+        
+        for i in 0..<count {
+            session.slices[i].topCropInset = (i == 0) ? 0 : (session.slices[i].topCropInset > 0 ? session.slices[i].topCropInset : refTop)
+            session.slices[i].bottomCropInset = (i == count - 1) ? 0 : (session.slices[i].bottomCropInset > 0 ? session.slices[i].bottomCropInset : refBottom)
+        }
+    }
+    
+    /// Re-runs adaptive scroll zone detection (chat vs web vs split-media vs feed) for `.smartAuto` mode
+    /// and re-aligns all adjacent seams without resetting to hardcoded fallback presets.
+    public static func reapplySmartAuto(in session: inout StitchSession) {
+        let count = session.slices.count
+        guard count >= 2 else { return }
+        
+        let sampleIndices = distributedSampleIndices(count: count)
+        var preparedSamples: [PreparedSliceAnalysis] = []
+        for idx in sampleIndices {
+            if let img = loadCGImage(fromRelativePath: session.slices[idx].relativeFilePath),
+               let prep = ImageOverlapDetector.prepareAnalysis(for: img) {
+                preparedSamples.append(prep)
+            }
+        }
+        
+        guard preparedSamples.count >= 2 else {
+            recomputeSlices(in: &session)
+            return
+        }
+        
+        let zone = ImageOverlapDetector.detectConsensusScrollZone(preparedSlices: preparedSamples)
+        var detectedTop = zone.topAnchorHeight
+        var detectedBottom = zone.bottomAnchorHeight
+        if zone.scenario == .chatApp, let firstH = session.slices.first?.originalHeight {
+            detectedTop = max(detectedTop, min(firstH * 0.115, 294.0))
+            detectedBottom = max(detectedBottom, min(firstH * 0.105, 270.0))
+        }
+        
+        for i in 0..<count {
+            session.slices[i].topCropInset = (i == 0) ? 0 : detectedTop
+            session.slices[i].bottomCropInset = (i == count - 1) ? 0 : detectedBottom
+        }
+        
+        for index in 0..<count {
+            if index == 0 {
+                session.slices[0].calculatedOverlapWithPrevious = 0
+                session.slices[0].manualOffsetAdjustment = 0
+                session.slices[0].optimalSeamLineY = 0
+                session.slices[0].matchConfidence = 1.0
+                continue
+            }
+            let prev = session.slices[index - 1]
+            var cur = session.slices[index]
+            recalculateSingleSeam(topSliceItem: prev, bottomSliceItem: &cur, scenario: zone.scenario)
+            session.slices[index] = cur
+        }
+    }
+    
     /// Recomputes overlaps for all adjacent slices in a session after slices were added, removed, or reordered.
     /// Preserves existing crop insets if present.
     public static func recomputeSlices(in session: inout StitchSession) {

@@ -26,9 +26,7 @@ public struct RecentStitchProvider: TimelineProvider {
     }
     
     private func fetchLatestEntry() -> RecentStitchEntry {
-        let dir = AppGroupConstants.completedStitchesDirectory
-        if let items = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]),
-           let latest = items.sorted(by: { $0.path > $1.path }).first {
+        if let latest = SharedStore.shared.latestCompletedStitchURL() {
             return RecentStitchEntry(
                 date: Date(),
                 latestStitchTitle: latest.lastPathComponent,

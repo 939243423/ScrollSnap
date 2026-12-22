@@ -519,10 +519,11 @@ public struct StitchEditorView: View {
     
     private var annotatedCanvasStack: some View {
         let isHorizontal = (session.presetMode == .horizontalCompare)
-        let targetDisplayHeight: CGFloat = isHorizontal ? 360.0 : (session.totalEstimatedHeight / 3.0)
+        let layouts = verticalLayouts
         let displayWidth: CGFloat = (session.slices.first?.originalWidth ?? 393) / 3.0
         let totalDisplayWidth: CGFloat = isHorizontal ? (session.totalEstimatedWidth / 3.0) : displayWidth
-        let layouts = verticalLayouts
+        let verticalDisplayHeight = layouts.reduce(CGFloat(0)) { $0 + $1.canvasHeight }
+        let targetDisplayHeight: CGFloat = isHorizontal ? 360.0 : max(1.0, verticalDisplayHeight > 0 ? verticalDisplayHeight : (session.totalEstimatedHeight / 3.0))
         
         return ZStack(alignment: .topLeading) {
             if isHorizontal {
@@ -1342,13 +1343,23 @@ public struct StitchEditorView: View {
                             guard safeIndex > 0 && safeIndex < session.slices.count else { return }
                             let prev = session.slices[safeIndex - 1]
                             var cur = session.slices[safeIndex]
-                            StitchEngine.recalculateSingleSeam(
-                                topSliceItem: prev,
-                                bottomSliceItem: &cur,
-                                scenario: session.presetMode.correspondingScenario
-                            )
-                            withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
-                                session.slices[safeIndex] = cur
+                            let scenario = session.presetMode.correspondingScenario
+                            self.processingToolMessage = AppL10n.t("正在重新对齐接缝...", "Re-aligning seam...")
+                            self.isProcessingToolAction = true
+                            Task.detached(priority: .userInitiated) {
+                                StitchEngine.recalculateSingleSeam(
+                                    topSliceItem: prev,
+                                    bottomSliceItem: &cur,
+                                    scenario: scenario
+                                )
+                                await MainActor.run {
+                                    if safeIndex < self.session.slices.count {
+                                        withAnimation(.spring(response: 0.32, dampingFraction: 0.75)) {
+                                            self.session.slices[safeIndex] = cur
+                                        }
+                                    }
+                                    self.isProcessingToolAction = false
+                                }
                             }
                         },
                         onDirectAppend: {
@@ -1793,34 +1804,38 @@ public struct StitchEditorView: View {
             }
         case .webArticle:
             for i in 0..<session.slices.count {
-                session.slices[i].topCropInset = (i > 0) ? newMode.defaultTopCropInset : 0
-                session.slices[i].bottomCropInset = (i < session.slices.count - 1) ? newMode.defaultBottomCropInset : 0
+                let h = session.slices[i].originalHeight
+                let topInset = min(h * 0.10, 240.0)
+                let botInset = min(h * 0.07, 160.0)
+                session.slices[i].topCropInset = (i > 0) ? topInset : 0
+                session.slices[i].bottomCropInset = (i < session.slices.count - 1) ? botInset : 0
             }
         case .continuousFeed, .horizontalCompare:
             for i in 0..<session.slices.count {
                 session.slices[i].topCropInset = 0
                 session.slices[i].bottomCropInset = 0
             }
-        case .chatRecord, .smartAuto:
+        case .chatRecord:
             for i in 0..<session.slices.count {
-                if i == 0 {
-                    session.slices[i].topCropInset = 0
-                    session.slices[i].bottomCropInset = session.slices.count > 1 ? newMode.defaultBottomCropInset : 0
-                } else if i == session.slices.count - 1 {
-                    session.slices[i].topCropInset = newMode.defaultTopCropInset
-                    session.slices[i].bottomCropInset = 0
-                } else {
-                    session.slices[i].topCropInset = newMode.defaultTopCropInset
-                    session.slices[i].bottomCropInset = newMode.defaultBottomCropInset
-                }
+                let h = session.slices[i].originalHeight
+                let topInset = min(h * 0.115, 294.0)
+                let botInset = min(h * 0.105, 270.0)
+                session.slices[i].topCropInset = (i > 0) ? topInset : 0
+                session.slices[i].bottomCropInset = (i < session.slices.count - 1) ? botInset : 0
             }
+        case .smartAuto:
+            break
         }
         if newMode != .movieSubtitles && newMode != .horizontalCompare && session.slices.count > 1 {
             var updated = session
             self.processingToolMessage = AppL10n.t("正在切换模式并对齐...", "Switching mode...")
             self.isProcessingToolAction = true
             Task.detached(priority: .userInitiated) {
-                StitchEngine.recomputeSlices(in: &updated)
+                if newMode == .smartAuto {
+                    StitchEngine.reapplySmartAuto(in: &updated)
+                } else {
+                    StitchEngine.recomputeSlices(in: &updated)
+                }
                 await MainActor.run {
                     withAnimation(.easeInOut(duration: 0.25)) {
                         self.session = updated

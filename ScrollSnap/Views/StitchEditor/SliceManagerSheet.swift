@@ -10,6 +10,7 @@ public struct SliceManagerSheet: View {
     
     @State private var itemPendingDeletionIndex: Int? = nil
     @State private var isShowingDeleteAlert: Bool = false
+    @State private var isRecomputing: Bool = false
     
     public init(session: Binding<StitchSession>) {
         self._session = session
@@ -128,6 +129,14 @@ public struct SliceManagerSheet: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .disabled(isRecomputing)
+            .overlay {
+                if isRecomputing {
+                    ProgressView()
+                        .padding(14)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+            }
             .navigationTitle(AppL10n.t("原截图管理", "Manage Slices"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -157,30 +166,42 @@ public struct SliceManagerSheet: View {
     // MARK: - Actions
     
     private func moveSliceUp(from index: Int) {
-        guard index > 0 else { return }
-        withAnimation(.easeInOut(duration: 0.25)) {
-            session.slices.swapAt(index, index - 1)
-            StitchEngine.recomputeSlices(in: &session)
-        }
+        guard index > 0, !isRecomputing else { return }
+        var updated = session
+        updated.slices.swapAt(index, index - 1)
+        recomputeUpdatedSession(updated)
         HapticFeedbackManager.shared.triggerSelection()
     }
     
     private func moveSliceDown(from index: Int) {
-        guard index < session.slices.count - 1 else { return }
-        withAnimation(.easeInOut(duration: 0.25)) {
-            session.slices.swapAt(index, index + 1)
-            StitchEngine.recomputeSlices(in: &session)
-        }
+        guard index < session.slices.count - 1, !isRecomputing else { return }
+        var updated = session
+        updated.slices.swapAt(index, index + 1)
+        recomputeUpdatedSession(updated)
         HapticFeedbackManager.shared.triggerSelection()
     }
     
     private func deleteSlice(at index: Int) {
-        guard session.slices.count > 2, index < session.slices.count else { return }
-        withAnimation(.easeInOut(duration: 0.3)) {
-            session.slices.remove(at: index)
-            StitchEngine.recomputeSlices(in: &session)
-        }
+        guard session.slices.count > 2, index < session.slices.count, !isRecomputing else { return }
+        var updated = session
+        updated.slices.remove(at: index)
+        recomputeUpdatedSession(updated)
         HapticFeedbackManager.shared.triggerSnap()
+    }
+    
+    private func recomputeUpdatedSession(_ updatedSession: StitchSession) {
+        var working = updatedSession
+        isRecomputing = true
+        Task.detached(priority: .userInitiated) {
+            StitchEngine.normalizeEndCapsAfterOrderChange(in: &working)
+            StitchEngine.recomputeSlices(in: &working)
+            await MainActor.run {
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    self.session = working
+                }
+                self.isRecomputing = false
+            }
+        }
     }
     
     // MARK: - Thumbnail Builder

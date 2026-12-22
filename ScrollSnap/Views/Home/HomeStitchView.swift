@@ -1693,7 +1693,8 @@ private struct BroadcastGuideSheet: View {
                             }
                             
                             // ReplayKit Broadcast Picker covering the button to receive tap
-                            BroadcastPickerViewRepresentable(preferredExtension: "com.scrollsnap.broadcast")
+                            let broadcastExtID = Bundle.main.bundleIdentifier.map { "\($0).broadcast" } ?? "com.ruohui.scrollsnap.broadcast"
+                            BroadcastPickerViewRepresentable(preferredExtension: broadcastExtID)
                                 .opacity(0.015)
                         }
                         .frame(height: 50)

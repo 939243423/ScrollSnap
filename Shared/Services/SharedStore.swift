@@ -134,6 +134,26 @@ public final class SharedStore {
     
     // MARK: - Completed Stitches History
     
+    /// Returns the most recently modified completed stitch image URL in completed_stitches.
+    public func latestCompletedStitchURL() -> URL? {
+        let dir = AppGroupConstants.completedStitchesDirectory
+        guard let items = try? fileManager.contentsOfDirectory(
+            at: dir,
+            includingPropertiesForKeys: [.contentModificationDateKey]
+        ) else {
+            return nil
+        }
+        return items
+            .filter { ["jpg", "jpeg", "png"].contains($0.pathExtension.lowercased()) }
+            .sorted { a, b in
+                let dA = (try? a.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date.distantPast
+                let dB = (try? b.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date.distantPast
+                if dA != dB { return dA > dB }
+                return a.lastPathComponent > b.lastPathComponent
+            }
+            .first
+    }
+    
     /// Saves a copy of the completed stitch to the AppGroup completed_stitches directory, keeping the latest N items
     @discardableResult
     public func saveCompletedStitch(data: Data, maxHistoryCount: Int = 20) -> URL? {

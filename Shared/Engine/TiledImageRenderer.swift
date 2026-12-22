@@ -179,8 +179,9 @@ public final class TiledImageRenderer {
         }
         
         let watermarkFooterHeight: CGFloat = isWatermarkAppended ? 54.0 : 0.0
-        let originalCanvasWidth = session.slices.first?.originalWidth ?? 393
-        let unwatermarkedTotalHeight = session.totalEstimatedHeight
+        let originalCanvasWidth = max(1.0, session.slices.first?.originalWidth ?? 393.0)
+        let precomputedLayouts = computeVerticalLayout(session: session, canvasWidth: originalCanvasWidth)
+        let unwatermarkedTotalHeight = max(1.0, precomputedLayouts.reduce(CGFloat(0)) { $0 + $1.canvasHeight })
         let originalTotalHeight = unwatermarkedTotalHeight + watermarkFooterHeight
         var totalHeight = originalTotalHeight
         var canvasWidth = originalCanvasWidth
@@ -209,7 +210,7 @@ public final class TiledImageRenderer {
                 cgContext.scaleBy(x: scaleFactor, y: scaleFactor)
             }
             
-            let layouts = computeVerticalLayout(session: session, canvasWidth: originalCanvasWidth)
+            let layouts = precomputedLayouts
             
             for layout in layouts {
                 autoreleasepool {
@@ -260,18 +261,18 @@ public final class TiledImageRenderer {
                 let footerY = unwatermarkedTotalHeight
                 let footerRect = CGRect(x: 0, y: footerY, width: originalCanvasWidth, height: watermarkFooterHeight)
                 
-                cgContext.setFillColor(UIColor.systemBackground.cgColor)
+                cgContext.setFillColor(UIColor(white: 0.98, alpha: 1.0).cgColor)
                 cgContext.fill(footerRect)
                 
                 let hairlineRect = CGRect(x: 24, y: footerY, width: originalCanvasWidth - 48, height: 0.5)
-                cgContext.setFillColor(UIColor.separator.cgColor)
+                cgContext.setFillColor(UIColor(white: 0.86, alpha: 1.0).cgColor)
                 cgContext.fill(hairlineRect)
                 
                 let paragraphStyle = NSMutableParagraphStyle()
                 paragraphStyle.alignment = .center
                 let attributes: [NSAttributedString.Key: Any] = [
                     .font: UIFont.systemFont(ofSize: 12, weight: .medium),
-                    .foregroundColor: UIColor.secondaryLabel,
+                    .foregroundColor: UIColor(white: 0.45, alpha: 1.0),
                     .paragraphStyle: paragraphStyle
                 ]
                 let watermarkText = AppL10n.t("由 ScrollSnap 拼接", "Stitched with ScrollSnap")
@@ -300,19 +301,19 @@ public final class TiledImageRenderer {
         brushStrokes: [RedactionStroke] = [],
         outputURL: URL
     ) throws {
-        let canvasWidth = session.slices.first?.originalWidth ?? 393
+        let canvasWidth = max(1.0, session.slices.first?.originalWidth ?? 393)
         let pageHeight: CGFloat = 842.0 // Standard A4 height in pt
         let pageWidth: CGFloat = 595.0  // Standard A4 width in pt
         let contentWidth = pageWidth - 40.0
         let contentHeightPerPage = pageHeight - 60.0
         let scaleFactor = contentWidth / canvasWidth
         
-        let totalHeight = session.totalEstimatedHeight
+        let layouts = computeVerticalLayout(session: session, canvasWidth: canvasWidth)
+        let totalHeight = max(1.0, layouts.reduce(CGFloat(0)) { $0 + $1.canvasHeight })
         let scaledFullHeight = totalHeight * scaleFactor
         let pageCount = max(1, Int(ceil(scaledFullHeight / contentHeightPerPage)))
         
         let pdfRenderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: pageWidth, height: pageHeight))
-        let layouts = computeVerticalLayout(session: session, canvasWidth: canvasWidth)
         
         try pdfRenderer.writePDF(to: outputURL) { pdfContext in
             for pageIndex in 0..<pageCount {
