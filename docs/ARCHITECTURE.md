@@ -1,3 +1,5 @@
+> **[历史参考]**：本文档保留早期架构设计说明（部分 App Group 名称与旧文件已演进）。最新真实文件索引、Target 拓扑与防回归红线请以 [`CODEBASE_DIRECTORY.md`](./CODEBASE_DIRECTORY.md) 与 `.agents/rules/stitching-invariants.md` 为准。
+
 # 系统架构与全栈技术规范 (Architecture Blueprint)
 
 本文档定义 `ScrollSnap` 的进程模型、跨进程总线、内存红线控制及线程安全边界。

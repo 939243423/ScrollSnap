@@ -55,6 +55,7 @@ public struct SliceCanvasLayout: Sendable, Hashable {
 
 public final class TiledImageRenderer {
     
+    // MARK: - Vertical Layout Calculation
     /// Mathematically computes continuous seam transitions across slices
     /// Guarantees that cuts fall on minimum-energy whitespace margins with zero character truncation
     public static func computeVerticalLayout(
@@ -293,6 +294,7 @@ public final class TiledImageRenderer {
     }
     
     #if canImport(UIKit)
+    // MARK: - Paginated PDF Stream Export
     /// Export stitched session as standard paginated A4 / scroll PDF directly to disk
     /// Zero contiguous bitmap RAM spikes: streams slices page-by-page directly into the PDF graphics context
     public static func renderStitchedPDFToFile(
@@ -554,6 +556,7 @@ public final class TiledImageRenderer {
         }
     }
     
+    // MARK: - Horizontal Compare & Device Frame Export
     private static func renderHorizontalCompareToFile(
         session: StitchSession,
         annotations: [AnnotationItem],

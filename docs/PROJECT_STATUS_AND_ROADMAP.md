@@ -1,3 +1,5 @@
+> **[历史里程碑存档]**：记录早期研发阶段。最新代码索引与功能状态请以 [`CODEBASE_DIRECTORY.md`](./CODEBASE_DIRECTORY.md) 为准。
+
 # 项目里程碑与测试矩阵 (Roadmap & Testing Matrix)
 
 本文档规划 `ScrollSnap` 的研发推进阶段与真机验收场景矩阵。

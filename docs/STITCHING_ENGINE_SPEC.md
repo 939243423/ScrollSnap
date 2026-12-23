@@ -1,3 +1,5 @@
+> **[历史算法笔记]**：实际生产实现与防回归守卫（含分屏视频+评论隔离逻辑）请以 `Shared/Engine/ImageOverlapDetector.swift` 及 `.agents/rules/stitching-invariants.md` 为准。
+
 # 图像拼接算法与技术规范 (Stitching Engine Spec)
 
 本文档详述 `ScrollSnap` 核心拼接引擎 `StitchEngine` 的数学模型、算法流水线与图像处理管线。

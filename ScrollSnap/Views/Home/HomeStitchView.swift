@@ -546,6 +546,7 @@ public struct HomeStitchView: View {
         }
     }
     
+    // MARK: - Smart Contextual Banners & Action Grid
     @ViewBuilder
     private var smartContextualHub: some View {
         if !activeBroadcastSlices.isEmpty {
@@ -743,6 +744,7 @@ public struct HomeStitchView: View {
         .scrollSnapCard(radius: ScrollSnapTheme.Radius.lg)
     }
     
+    // MARK: - Recent Stitches History
     private var recentStitchesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -957,6 +959,7 @@ public struct HomeStitchView: View {
         }
     }
     
+    // MARK: - Photos & Video Picker Stitching
     private func handleSelectedPhotoPickerItems(_ items: [PhotosPickerItem]) {
         guard !items.isEmpty else { return }
         guard quotaManager.canStitch() else {
@@ -1366,6 +1369,7 @@ public struct HomeStitchView: View {
         }
     }
     
+    // MARK: - Screen Recording Extraction & Stitch
     private func stitchVideoAsset(_ asset: PHAsset, deleteOriginalVideo: Bool, openInEditor: Bool = false) {
         guard quotaManager.canStitch() else {
             isShowingPaywall = true

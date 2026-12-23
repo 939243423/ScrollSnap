@@ -1,3 +1,5 @@
+> **[历史存档 / 已过时]**：本文档为早期商业化草稿（含旧版 ¥1 定价与早期文案）。当前项目结构、定价（¥3/年 或 ¥18 永久）及合规文案红线请以 [`CODEBASE_DIRECTORY.md`](./CODEBASE_DIRECTORY.md) 与 `.agents/rules/` 为准。
+
 # ScrollSnap 商业化冲榜与 App Store 运营上架全案指南 (App Store Launch & Growth Playbook)
 
 > **定位**：对标 Apple Design Award 与 App Store 效率榜 Top 10 的端侧长截图效率神器。  
