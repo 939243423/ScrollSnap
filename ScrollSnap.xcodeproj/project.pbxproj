@@ -18,6 +18,10 @@
 		B6A1E4C82D7F4B0E89A12604 /* AppL10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A1E4C82D7F4B0E89A12601 /* AppL10n.swift */; };
 		B6A1E4C82D7F4B0E89A12702 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B6A1E4C82D7F4B0E89A12701 /* InfoPlist.xcstrings */; };
 		B6A1E4C82D7F4B0E89A12802 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B6A1E4C82D7F4B0E89A12801 /* Localizable.xcstrings */; };
+		B6A1E4C82D7F4B0E89A12803 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B6A1E4C82D7F4B0E89A12801 /* Localizable.xcstrings */; };
+		B6A1E4C82D7F4B0E89A12902 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B6A1E4C82D7F4B0E89A12901 /* PrivacyInfo.xcprivacy */; };
+		B6A1E4C82D7F4B0E89A12903 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B6A1E4C82D7F4B0E89A12901 /* PrivacyInfo.xcprivacy */; };
+		B6A1E4C82D7F4B0E89A12904 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B6A1E4C82D7F4B0E89A12901 /* PrivacyInfo.xcprivacy */; };
 		00D0019889014A3694669417 /* DeviceFrameStyles.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C0CF5F0E3B8F904963E1C6 /* DeviceFrameStyles.swift */; };
 		03B35AFC1F8E08F37171A00A /* HomeStitchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3C801CCE8818C9535EDDBCD /* HomeStitchView.swift */; };
 		0499FD242172952E41820C57 /* StitchActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 690CA82A50C0E72ED9E111F9 /* StitchActivityAttributes.swift */; };
@@ -188,6 +192,7 @@
 		B6A1E4C82D7F4B0E89A12601 /* AppL10n.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppL10n.swift; sourceTree = "<group>"; };
 		B6A1E4C82D7F4B0E89A12701 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		B6A1E4C82D7F4B0E89A12801 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		B6A1E4C82D7F4B0E89A12901 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		8DE000ADC8BF01B4B2FC0696 /* AppGroupConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppGroupConstants.swift; sourceTree = "<group>"; };
 		8F63D75D0A440A1F46BCDA9C /* SocialGridStageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialGridStageView.swift; sourceTree = "<group>"; };
 		904727AD8DAAC95F37D9E111 /* VideoFrameExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoFrameExtractor.swift; sourceTree = "<group>"; };
@@ -352,6 +357,7 @@
 				D8B27876E2885993A71D99F8 /* Engine */,
 				83CEB1DFCE6F38D96B5036B2 /* Intents */,
 				B30EA11B21B8592EDDB55CDE /* Models */,
+				B6A1E4C82D7F4B0E89A12901 /* PrivacyInfo.xcprivacy */,
 				A8021816A5A4557082669FD6 /* Services */,
 				1BE5699864D8C56377A36FAF /* Views */,
 			);
@@ -488,6 +494,7 @@
 			buildConfigurationList = 8776761C937539304722E9C0 /* Build configuration list for PBXNativeTarget "ScrollSnapWidget" */;
 			buildPhases = (
 				CEFC53FD8C8BC2EFB7FFE6A0 /* Sources */,
+				B6A1E4C82D7F4B0E89A12913 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -505,6 +512,7 @@
 			buildConfigurationList = ACC7E206CE8309BD8CDD81D4 /* Build configuration list for PBXNativeTarget "ScrollSnapBroadcast" */;
 			buildPhases = (
 				BB6AF77D744096C77CB30A72 /* Sources */,
+				B6A1E4C82D7F4B0E89A12914 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -547,6 +555,7 @@
 				Base,
 				en,
 				"zh-Hans",
+				"zh-Hant",
 			);
 			mainGroup = A6A6730A1C7E48E7452E9913;
 			minimizedProjectReferenceProxies = 1;
@@ -572,6 +581,24 @@
 				98B1F16763A55F1BB8B85C60 /* ScrollSnap.storekit in Resources */,
 				B6A1E4C82D7F4B0E89A12702 /* InfoPlist.xcstrings in Resources */,
 				B6A1E4C82D7F4B0E89A12802 /* Localizable.xcstrings in Resources */,
+				B6A1E4C82D7F4B0E89A12902 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B6A1E4C82D7F4B0E89A12913 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B6A1E4C82D7F4B0E89A12803 /* Localizable.xcstrings in Resources */,
+				B6A1E4C82D7F4B0E89A12903 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B6A1E4C82D7F4B0E89A12914 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B6A1E4C82D7F4B0E89A12904 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

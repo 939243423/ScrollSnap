@@ -207,6 +207,14 @@ public final class StoreKitManager: ObservableObject {
         await updatePurchasedStatus()
     }
     
+    /// Refreshes local entitlements immediately after App Store offer code redemption completes.
+    public func refreshAfterOfferCodeRedemption() async {
+        #if DEBUG
+        UserDefaults.standard.set(false, forKey: keyDebugForceFree)
+        #endif
+        await updatePurchasedStatus()
+    }
+    
     /// Presents the native App Store Manage Subscriptions sheet, falling back to Apple's subscriptions URL.
     public func openManageSubscriptions() async {
         #if canImport(UIKit)

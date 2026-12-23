@@ -15,6 +15,12 @@
             "state" : "translated",
             "value" : "长截图"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長截圖"
+          }
         }
       }
     },
@@ -28,6 +34,12 @@
           }
         },
         "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ScrollSnap"
+          }
+        },
+        "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ScrollSnap"
@@ -49,6 +61,12 @@
             "state" : "translated",
             "value" : "ScrollSnap 需要向您的相册保存生成的全景长截图。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ScrollSnap 需要將生成的長截圖儲存至您的相簿。"
+          }
         }
       }
     },
@@ -65,6 +83,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ScrollSnap 需要访问您的相册以读取需要拼接的截图切片并保存最终生成的长截图。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ScrollSnap 需要取用您的相簿，以讀取要拼接的截圖並儲存最終生成的長截圖。"
           }
         }
       }

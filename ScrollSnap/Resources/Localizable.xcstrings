@@ -15,6 +15,12 @@
             "state" : "translated",
             "value" : "复制最新长截图"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製最新長截圖"
+          }
         }
       }
     },
@@ -31,6 +37,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "直接复制最新拼接的长截图至系统剪贴板"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接複製最新拼接的長截圖至系統剪貼簿"
           }
         }
       }
@@ -49,6 +61,12 @@
             "state" : "translated",
             "value" : "拼接最近截图并复制"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拼接最近截圖並複製"
+          }
         }
       }
     },
@@ -65,6 +83,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "扫描 5 分钟内的连续截图，拼接成长图并存入相册与剪贴板"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "掃描 5 分鐘內的連續截圖，拼接成長圖並存入相簿與剪貼簿"
           }
         }
       }
@@ -83,6 +107,12 @@
             "state" : "translated",
             "value" : "放弃当前截屏"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放棄目前截圖"
+          }
         }
       }
     },
@@ -99,6 +129,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清空正在录制或暂存的切片草稿"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除正在錄製或暫存的截圖草稿"
           }
         }
       }
@@ -117,6 +153,12 @@
             "state" : "translated",
             "value" : "拼接长截图"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拼接長截圖"
+          }
         }
       }
     },
@@ -133,6 +175,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "复制最新长截图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製最新長截圖"
           }
         }
       }

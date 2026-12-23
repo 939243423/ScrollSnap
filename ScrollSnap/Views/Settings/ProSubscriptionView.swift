@@ -9,6 +9,7 @@ public struct ProSubscriptionView: View {
     @StateObject private var storeKit = StoreKitManager.shared
     @StateObject private var quotaManager = QuotaManager.shared
     @State private var isPurchasing = false
+    @State private var isPresentingOfferCodeSheet = false
     @State private var purchaseErrorMessage: String?
     @State private var selectedPlan: SubscriptionTier = .lifetimePro
     
@@ -194,16 +195,24 @@ public struct ProSubscriptionView: View {
                             }
                         }
                         
-                        // Restore Purchases & Manage Subscription
-                        HStack(spacing: 18) {
-                            Button(AppL10n.t("恢复购买", "Restore Purchases")) {
-                                Task {
-                                    await storeKit.restorePurchases()
+                        // Restore Purchases, Offer Code Redemption & Manage Subscription
+                        VStack(spacing: 8) {
+                            HStack(spacing: 14) {
+                                Button(AppL10n.t("恢复购买", "Restore Purchases")) {
+                                    Task {
+                                        await storeKit.restorePurchases()
+                                    }
+                                }
+                                
+                                Text("·")
+                                
+                                Button(AppL10n.t("兑换优惠码", "Redeem Code")) {
+                                    HapticFeedbackManager.shared.triggerSelection()
+                                    isPresentingOfferCodeSheet = true
                                 }
                             }
                             
                             if storeKit.currentTier == .annualPro {
-                                Text("·")
                                 Button(AppL10n.t("管理订阅", "Manage Subscription")) {
                                     Task {
                                         await storeKit.openManageSubscriptions()
@@ -247,6 +256,30 @@ public struct ProSubscriptionView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(AppL10n.t("完成", "Done")) {
                         dismiss()
+                    }
+                }
+            }
+            .offerCodeRedemption(isPresented: $isPresentingOfferCodeSheet) { result in
+                switch result {
+                case .success:
+                    Task {
+                        await storeKit.refreshAfterOfferCodeRedemption()
+                        await MainActor.run {
+                            if storeKit.isProUser {
+                                HapticFeedbackManager.shared.triggerSuccess()
+                                dismiss()
+                            }
+                        }
+                    }
+                case .failure(let error):
+                    let nsError = error as NSError
+                    let isCancelled = (error is CancellationError)
+                        || (nsError.domain == SKErrorDomain && nsError.code == SKError.paymentCancelled.rawValue)
+                    if !isCancelled {
+                        purchaseErrorMessage = AppL10n.t(
+                            "优惠码兑换未完成，请确认代码有效或稍后重试。",
+                            "Could not complete code redemption. Please check the code and try again."
+                        )
                     }
                 }
             }
